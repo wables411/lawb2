@@ -1,6 +1,7 @@
 import { getEnsName } from '@wagmi/core';
 import { config } from '../wagmi';
 import { firebaseProfiles } from '../firebaseProfiles';
+import { getRemiliaLink } from '../remiliaLink';
 
 export async function getDisplayName(walletAddress: string): Promise<string> {
   if (!walletAddress) return '';
@@ -28,6 +29,18 @@ export async function getDisplayName(walletAddress: string): Promise<string> {
       if (profile?.username?.trim()) {
         return profile.username;
       }
+    } catch {
+      // continue
+    }
+  }
+
+  // A verified RemiliaNET handle outranks ENS but not a username the player set
+  // here: the link is proven (admin-written, see remiliaLink.ts), so it is a real
+  // identity rather than a claim. Cached, so this costs nothing per row.
+  for (const key of primary !== walletAddress ? [primary, walletAddress] : [primary]) {
+    try {
+      const link = await getRemiliaLink(key);
+      if (link?.handle) return link.handle;
     } catch {
       // continue
     }

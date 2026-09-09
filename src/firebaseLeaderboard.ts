@@ -1,11 +1,13 @@
 import { database, getFirebaseDatabaseForKey } from './firebaseApp';
 import { ref, set, update, get, query, orderByChild, limitToLast } from 'firebase/database';
 import { getAddress } from 'viem';
+import { REMILIA_LEADERBOARD_GATE } from './config/remiliaNet';
+import { announceRemiliaGateBlock, hasVerifiedRemiliaLink } from './remiliaLink';
 
 // Helper function to check if database is available.
 // Pass the wallet path key for WRITES: rules require auth.uid === key, and
 // Solana keys authenticate on a separate app instance (see firebaseApp).
-const getDatabaseOrThrow = (pathKey?: string) => {
+export const getDatabaseOrThrow = (pathKey?: string) => {
   if (!database) {
     throw new Error('[FIREBASE] Database not initialized');
   }
@@ -35,6 +37,23 @@ function emptyPointsBreakdown(): PointsBreakdown {
     holdings: 0,
     wallet_connect: 0,
   };
+}
+
+/**
+ * Points gate: with {@link REMILIA_LEADERBOARD_GATE} on, only wallets carrying a
+ * verified RemiliaNET link can earn. Existing balances are never touched — this
+ * blocks new writes, it does not subtract. Every award path funnels through here.
+ *
+ * This is the client half; the enforcing half is the database rule on
+ * `leaderboard/$wallet` (see docs/REMILIANET_INTEGRATION.md). Client-side it
+ * exists so a blocked player gets a prompt instead of a permission-denied error.
+ */
+export async function canEarnLeaderboardPoints(key: string, source: string): Promise<boolean> {
+  if (!REMILIA_LEADERBOARD_GATE) return true;
+  if (await hasVerifiedRemiliaLink(key)) return true;
+  console.warn(`[LEADERBOARD] ${source} points held: ${formatAddress(key)} has no RemiliaNET link`);
+  announceRemiliaGateBlock(key, source);
+  return false;
 }
 
 /** RTDB `leaderboard/{key}` path segment: EVM lowercased, Solana base58 as stored. */
@@ -188,6 +207,8 @@ export const updateLeaderboardEntry = async (
       console.warn('[LEADERBOARD] Skipping leaderboard update — invalid or zero address');
       return false;
     }
+
+    if (!(await canEarnLeaderboardPoints(key, 'chess'))) return false;
 
     const now = new Date().toISOString();
     const database = getDatabaseOrThrow(key);
@@ -401,6 +422,8 @@ export const addEcosystemPoints = async (
     const key = normalizeLeaderboardPathKey(walletAddress);
     if (!key) return false;
 
+    if (!(await canEarnLeaderboardPoints(key, String(source)))) return false;
+
     const now = new Date().toISOString();
     const database = getDatabaseOrThrow(key);
     const entryRef = ref(database, `leaderboard/${key}`);
@@ -463,6 +486,8 @@ export const setHoldingsPoints = async (
 
     const key = normalizeLeaderboardPathKey(walletAddress);
     if (!key) return false;
+
+    if (!(await canEarnLeaderboardPoints(key, 'holdings'))) return false;
 
     const now = new Date().toISOString();
     const dbRef = getDatabaseOrThrow(key);

@@ -29,8 +29,11 @@ fi
 mkdir -p /root/elo-indexer
 cd /root/elo-indexer
 
-echo "fetching indexer.mjs from lawb2@main..."
+echo "fetching indexer from lawb2@main..."
+# BOTH files: indexer.mjs imports remiliaAnnounce.mjs, so fetching only the first
+# leaves the droplet crashing with module-not-found on every cron tick.
 curl -fsS -o indexer.mjs https://raw.githubusercontent.com/wables411/lawb2/main/elo-indexer/indexer.mjs
+curl -fsS -o remiliaAnnounce.mjs https://raw.githubusercontent.com/wables411/lawb2/main/elo-indexer/remiliaAnnounce.mjs
 # Tides activity feed (dive-console overhaul step 2) — separate cron, same state dir.
 curl -fsS -o tides.mjs https://raw.githubusercontent.com/wables411/lawb2/main/elo-indexer/tides.mjs
 
@@ -115,6 +118,8 @@ cat > run.sh << 'EOF'
 cd /root/elo-indexer
 [ -f indexer.log ] && [ "$(stat -c%s indexer.log)" -gt 1000000 ] && tail -c 200000 indexer.log > indexer.log.tmp && mv indexer.log.tmp indexer.log
 echo "--- $(date -u '+%F %T')" >> indexer.log
+# RemiliaNET announcer credentials, if configured (chmod 600, never in the repo).
+[ -f /root/elo-indexer/remilia.env ] && set -a && . /root/elo-indexer/remilia.env && set +a
 ELO_OUT_DIR=/var/www/elo node indexer.mjs >> indexer.log 2>&1
 EOF
 chmod +x run.sh

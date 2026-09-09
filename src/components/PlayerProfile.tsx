@@ -20,6 +20,7 @@ import { useMultiChainBalances } from '../hooks/useMultiChainBalances';
 import { useAppKitSafe } from '../hooks/useAppKitSafe';
 import { getDisplayName } from '../utils/displayName';
 import { ipfsToHttp } from '../utils/ipfs';
+import RemiliaNetSection from './RemiliaNetSection';
 import {
   linuxNotesButtonStyle,
   linuxNotesHeaderStyle,
@@ -1390,6 +1391,12 @@ export const PlayerProfile: React.FC<PlayerProfileProps> = ({ isMobile = false, 
           </>
         )}
       </div>
+
+              <RemiliaNetSection
+                isMobile={isMobile}
+                isOwnProfile={isOwnProfile}
+                walletKey={primaryWallet ? normalizeLeaderboardPathKey(primaryWallet) : null}
+              />
 
               <WalletLinkingSection
                 isOwnProfile={isOwnProfile}

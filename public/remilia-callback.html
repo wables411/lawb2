@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <title>RemiliaNET · returning to lawb.xyz</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: #d9f2e6;
+        color: #123;
+        font: 13px/1.5 "MS Gothic", ui-monospace, monospace;
+      }
+    </style>
+  </head>
+  <body>
+    <p id="msg">signing you in…</p>
+    <script>
+      // OAuth redirect target for the RemiliaNET login popup. Deliberately a
+      // static page rather than the SPA: this only needs to hand the code back
+      // to the opener, and booting the whole app in a popup to read one query
+      // param would be absurd. Registered verbatim in the RemiliaNET dev portal.
+      (function () {
+        var params = new URLSearchParams(window.location.search);
+        var payload = {
+          source: 'remilia-oauth',
+          code: params.get('code'),
+          state: params.get('state'),
+          error: params.get('error'),
+          errorDescription: params.get('error_description'),
+        };
+
+        if (window.opener) {
+          // Same-origin opener only — the code must never leave lawb.xyz.
+          window.opener.postMessage(payload, window.location.origin);
+          window.close();
+          document.getElementById('msg').textContent = 'you can close this window.';
+        } else {
+          document.getElementById('msg').textContent =
+            payload.error || 'open this from lawb.xyz to link your account.';
+        }
+      })();
+    </script>
+  </body>
+</html>

@@ -31,6 +31,7 @@ import { readFileSync, writeFileSync, appendFileSync, mkdirSync, existsSync, ren
 import { createSign, createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { announceOpenMatches } from './remiliaAnnounce.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const STATE_DIR = join(ROOT, 'state');
@@ -340,6 +341,7 @@ export function buildMatches(eventsByChain, chainIdByKey) {
 // NFT showcase enrichment: for ERC721/1155 matches, read the (persisted) game struct for
 // the two staked tokenIds, then resolve each token's image via tokenURI/uri metadata.
 // Results cache in state/nft-meta.json — each token is fetched once, ever.
+const SEL_NAME = '0x06fdde03'; // name() — collection label for chat announcements
 const SEL_GAMES = '0x919e5e9c'; // games(bytes6)
 const SEL_TOKENURI = '0xc87b56dd'; // tokenURI(uint256)
 const SEL_URI = '0x0e89341c'; // uri(uint256) — ERC-1155
@@ -506,6 +508,19 @@ async function main() {
   };
   const players = Object.keys(global).length;
   console.log(`replayed OK: ${players} rated players, ${matches.length} completed matches, chains: ${Object.keys(perChain).join(', ') || 'none yet'}`);
+
+  // Open CULT/Remilia-NFT matches -> RemiliaNET global chat. Inert without
+  // credentials, never allowed to break the publish below (remiliaAnnounce.mjs).
+  const chainByKey = Object.fromEntries(CHAINS.map((c) => [c.key, c]));
+  await announceOpenMatches(eventsByChain, STATE_DIR, {
+    dryRun: DRY_RUN,
+    resolveNftName: async (chainKey, address) => {
+      const chain = chainByKey[chainKey];
+      if (!chain) return null;
+      const hex = await rpc(chain, 'eth_call', [{ to: address, data: SEL_NAME }, 'latest']);
+      return hex && hex !== '0x' ? decodeAbiString(hex).trim() || null : null;
+    },
+  });
 
   if (DRY_RUN) {
     console.log(JSON.stringify(payload, null, 2));

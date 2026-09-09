@@ -64,6 +64,16 @@
       }
     },
 
+    "remilia_links": {
+      ".read": true,
+      ".write": false
+    },
+
+    "remilia_handles": {
+      ".read": true,
+      ".write": false
+    },
+
     "chessElo": {
       ".read": true,
       ".write": false
