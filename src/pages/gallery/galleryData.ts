@@ -519,7 +519,7 @@ export const PLANETS: Planet[] = [
       { label: 'X @lawbnexus', url: 'https://x.com/lawbnexus' },
     ],
     contributors: [
-      { name: 'wables411', url: 'https://x.com/wables411', role: 'artist / dev' },
+      { name: 'XDRAR', url: 'https://x.com/unzipXDrar', role: 'artist' },
     ],
     timeline: [
       {
