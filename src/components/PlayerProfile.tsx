@@ -21,6 +21,8 @@ import { useAppKitSafe } from '../hooks/useAppKitSafe';
 import { getDisplayName } from '../utils/displayName';
 import { ipfsToHttp } from '../utils/ipfs';
 import RemiliaNetSection from './RemiliaNetSection';
+import NftxSection from './NftxSection';
+import { fetchNftxHoldingsSummary } from '../nftxApi';
 import {
   linuxNotesButtonStyle,
   linuxNotesHeaderStyle,
@@ -73,7 +75,7 @@ const LB_BREAKDOWN_ORDER = ['chess', 'reef_run', 'holdings', 'wallet_connect', '
 const LB_BREAKDOWN_LABELS: Record<(typeof LB_BREAKDOWN_ORDER)[number], string> = {
   chess: 'Chess',
   reef_run: 'Reef Run',
-  holdings: 'Lawb (NFTs & tokens)',
+  holdings: 'Lawb (NFTs, tokens & PXLAWB market)',
   wallet_connect: 'Wallet connect bonus',
   stream: 'Stream participation',
   games: 'Games',
@@ -719,15 +721,18 @@ export const PlayerProfile: React.FC<PlayerProfileProps> = ({ isMobile = false, 
                 const inventory = allWallets.length > 1
                   ? await fetchAggregatedNFTInventory(allWallets)
                   : await fetchNFTInventory(profileAddress);
-                const tokenBonus = await fetchBaseLawbClawbHoldingsBonus(
-                  allWallets.filter((w) => w.chain === 'evm').map((w) => w.address),
-                );
+                const evmWallets = allWallets.filter((w) => w.chain === 'evm').map((w) => w.address);
+                const [tokenBonus, nftx] = await Promise.all([
+                  fetchBaseLawbClawbHoldingsBonus(evmWallets),
+                  fetchNftxHoldingsSummary(evmWallets),
+                ]);
                 // Same auth race as profile creation: the login signature may still be
                 // pending, and the locked rules reject the write until it lands.
                 const authed = await waitForWalletDbAuth(profileAddress);
                 if (authed) {
                   await firebaseProfiles.updateNFTInventory(profileAddress, inventory, {
                     tokenBonusPoints: tokenBonus,
+                    nftx,
                   });
                 }
                 return { saved: authed, inventory };
@@ -961,11 +966,14 @@ export const PlayerProfile: React.FC<PlayerProfileProps> = ({ isMobile = false, 
       const inventory = allWallets.length > 1
         ? await fetchAggregatedNFTInventory(allWallets)
         : await fetchNFTInventory(targetWallet);
-      const tokenBonus = await fetchBaseLawbClawbHoldingsBonus(
-        allWallets.filter((w) => w.chain === 'evm').map((w) => w.address),
-      );
+      const evmWallets = allWallets.filter((w) => w.chain === 'evm').map((w) => w.address);
+      const [tokenBonus, nftx] = await Promise.all([
+        fetchBaseLawbClawbHoldingsBonus(evmWallets),
+        fetchNftxHoldingsSummary(evmWallets),
+      ]);
       await firebaseProfiles.updateNFTInventory(targetWallet, inventory, {
         tokenBonusPoints: tokenBonus,
+        nftx,
       });
       setLinkedWallets(linkedFresh);
       const updatedProfile = await firebaseProfiles.getProfile(targetWallet);
@@ -1443,6 +1451,15 @@ export const PlayerProfile: React.FC<PlayerProfileProps> = ({ isMobile = false, 
                 isMobile={isMobile}
                 primaryWallet={primaryWallet}
                 linkedWallets={linkedWallets}
+              />
+
+              <NftxSection
+                isMobile={isMobile}
+                isOwnProfile={isOwnProfile}
+                evmWallets={[
+                  ...(primaryWallet && primaryWallet.startsWith('0x') ? [primaryWallet] : []),
+                  ...linkedWallets.filter((w) => w.chain === 'evm').map((w) => w.address),
+                ]}
               />
 
               <div style={{ ...sectionStyle, marginBottom: '20px', width: '100%', maxWidth: '600px' }}>

@@ -573,12 +573,15 @@ export const PLANETS: Planet[] = [
     image: '/assets/pixelawb.png',
     color: '#7fdb6a',
     chain: 'Ethereum',
-    supply: '2222',
+    supply: '1153 (mint closed 2026-08-27)',
     contract: '0x2d278e95b2fC67D4b27a276807e24E479D9707F6',
     launched: '2025-06-11',
-    blurb: '2222 Pixelated Lawbsters inspired by PixeladyMaker. Still minting.',
+    blurb:
+      '1153 Pixelated Lawbsters inspired by PixeladyMaker. The public mint closed on 2026-08-27; the collection now trades on an NFTX v4 floor market (PXLAWB), with a second PXLAWB/CULT pool.',
     links: [
-      { label: 'Scatter', url: 'https://www.scatter.art/collection/pixelawbs' },
+      { label: 'NFTX market', url: 'https://nftx.io/ethereum/collections/pixelawbsters' },
+      { label: 'NFTX pools (flETH · CULT)', url: 'https://nftx.io/ethereum/collections/pixelawbsters/pools' },
+      { label: 'Scatter (mint archive)', url: 'https://www.scatter.art/collection/pixelawbs' },
       { label: 'OpenSea', url: 'https://opensea.io/collection/pixelawbsters' },
       { label: 'PixeladyMaker', url: 'https://pixeladymaker.net' },
       {

@@ -5,6 +5,7 @@ import { NFT_COLLECTIONS } from '../config/nftCollections';
 import { useWalletClient, useChainId, useSwitchChain, useReadContract, usePublicClient, useWaitForTransactionReceipt } from 'wagmi';
 import { mainnet } from 'wagmi/chains';
 import MobilePopup98 from './MobilePopup98';
+import PixelawbsMintEnded from '../components/PixelawbsMintEnded';
 
 interface InviteList {
   id: string;
@@ -63,8 +64,11 @@ const MobileMintPopup: React.FC<MobileMintPopupProps> = ({ isOpen, onClose, wall
     }
   });
 
+  // Public mint closed 2026-08-27 — the popup renders the NFTX market, so the Scatter
+  // invite-list/stats fetches are skipped (kept compiling for the legacy UI below).
+  const MINT_ENDED = true;
   useEffect(() => {
-    if (isOpen && walletAddress) {
+    if (!MINT_ENDED && isOpen && walletAddress) {
       void loadEligibleLists();
       void loadCollectionData();
     }
@@ -473,7 +477,10 @@ const MobileMintPopup: React.FC<MobileMintPopupProps> = ({ isOpen, onClose, wall
         </div>
       )}
 
-      <MobilePopup98 isOpen={isOpen} onClose={onClose} title="Mint Pixelawbs">
+      <MobilePopup98 isOpen={isOpen} onClose={onClose} title="Pixelawbsters — Mint Ended">
+        <PixelawbsMintEnded isMobile />
+        {/* Legacy mint UI below is unreachable: the public mint closed 2026-08-27. */}
+        {false && (<>
         {/* Collection Stats */}
         {collectionStats && (
           <div style={{
@@ -647,6 +654,7 @@ const MobileMintPopup: React.FC<MobileMintPopupProps> = ({ isOpen, onClose, wall
             </div>
           </div>
         )}
+        </>)}
       </MobilePopup98>
     </>
   );

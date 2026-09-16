@@ -98,6 +98,16 @@ export function mergeLeaderboardEntriesForDisplay(
   );
 
   const first = rows[0]!;
+  const nftxRows = rows.map((e) => e.nftx).filter((n): n is NftxLeaderboardBadge => !!n);
+  const nftx: NftxLeaderboardBadge | undefined =
+    nftxRows.length > 0
+      ? {
+          pxlawb: Math.round(nftxRows.reduce((t, n) => t + (n.pxlawb || 0), 0) * 100) / 100,
+          lp_pixels: nftxRows.reduce((t, n) => t + (n.lp_pixels || 0), 0),
+          positions: nftxRows.reduce((t, n) => t + (n.positions || 0), 0),
+          updated_at: nftxRows.map((n) => n.updated_at).sort().pop()!,
+        }
+      : undefined;
   return {
     username: first.username,
     chain_type: first.chain_type,
@@ -107,9 +117,20 @@ export function mergeLeaderboardEntriesForDisplay(
     total_games: rows.reduce((s, e) => s + (e.total_games || 0), 0),
     points: totalPoints,
     points_breakdown: mergedBreakdown,
+    ...(nftx ? { nftx } : {}),
     created_at: first.created_at,
     updated_at: new Date().toISOString(),
   };
+}
+
+/** Wallet's stake in the Pixelawbsters NFTX market, refreshed with holdings (nftxApi). */
+export interface NftxLeaderboardBadge {
+  /** PXLAWB held across the wallet group (whole-token units, 2 dp). */
+  pxlawb: number;
+  /** Whole pixels sitting in the group's LP positions. */
+  lp_pixels: number;
+  positions: number;
+  updated_at: string;
 }
 
 export interface LeaderboardEntry {
@@ -121,6 +142,7 @@ export interface LeaderboardEntry {
   total_games: number;
   points: number;           // ecosystem total (sum of breakdown)
   points_breakdown?: PointsBreakdown;
+  nftx?: NftxLeaderboardBadge;
   created_at: string;
   updated_at: string;
 }
@@ -479,7 +501,8 @@ export const addEcosystemPoints = async (
 // Set holdings points to an absolute value (idempotent sync).
 export const setHoldingsPoints = async (
   walletAddress: string,
-  holdingsPoints: number
+  holdingsPoints: number,
+  nftx?: { pxlawb: number; lpPixels: number; positions: number },
 ): Promise<boolean> => {
   try {
     if (!walletAddress || holdingsPoints < 0) return false;
@@ -512,11 +535,18 @@ export const setHoldingsPoints = async (
       0
     );
 
+    // Badge for the leaderboard rows; only ever written alongside a holdings refresh so
+    // it can't drift from the points it explains. Omitted (not cleared) when unknown.
+    const nftxBadge: NftxLeaderboardBadge | undefined = nftx
+      ? { pxlawb: nftx.pxlawb, lp_pixels: nftx.lpPixels, positions: nftx.positions, updated_at: now }
+      : undefined;
+
     if (existingEntry) {
       await update(entryRef, {
         points: totalPoints,
         points_breakdown: breakdown,
         updated_at: now,
+        ...(nftxBadge ? { nftx: nftxBadge } : {}),
       });
     } else {
       await set(entryRef, {
@@ -528,6 +558,7 @@ export const setHoldingsPoints = async (
         total_games: 0,
         points: totalPoints,
         points_breakdown: breakdown,
+        ...(nftxBadge ? { nftx: nftxBadge } : {}),
         created_at: now,
         updated_at: now,
       });

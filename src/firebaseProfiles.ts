@@ -2,6 +2,7 @@ import { database, getFirebaseDatabaseForKey } from './firebaseApp';
 import { ref, set, get, update, remove, runTransaction } from 'firebase/database';
 import type { NFTInventory } from './utils/nftInventory';
 import { setHoldingsPoints } from './firebaseLeaderboard';
+import type { NftxHoldingsSummary } from './nftxApi';
 import { computeHoldingsLeaderboardScore } from './utils/leaderboardHoldingsScore';
 
 // Pass the normalized wallet key for WRITES: rules require auth.uid === key,
@@ -364,7 +365,7 @@ export const firebaseProfiles = {
   async updateNFTInventory(
     walletAddress: string,
     inventory: NFTInventory,
-    opts?: { tokenBonusPoints?: number },
+    opts?: { tokenBonusPoints?: number; nftx?: NftxHoldingsSummary },
   ): Promise<void> {
     try {
       const db = getDatabaseOrThrow(normalizeWalletAddress(walletAddress));
@@ -387,8 +388,12 @@ export const firebaseProfiles = {
       });
 
       const tokenBonus = opts?.tokenBonusPoints ?? 0;
-      const holdingsScore = computeHoldingsLeaderboardScore(inventory, tokenBonus);
-      await setHoldingsPoints(walletAddress, holdingsScore);
+      const holdingsScore = computeHoldingsLeaderboardScore(
+        inventory,
+        tokenBonus,
+        opts?.nftx?.pixelEquivalents ?? 0,
+      );
+      await setHoldingsPoints(walletAddress, holdingsScore, opts?.nftx);
       
       console.log('[FIREBASE] NFT inventory updated:', walletAddress);
     } catch (error) {

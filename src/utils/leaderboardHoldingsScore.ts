@@ -32,12 +32,20 @@ export function computeTokenHoldingsBonusPoints(totalLawbRaw: bigint, totalClawb
   return Number(LEADERBOARD_HOLDINGS_TIERS.tier2) * Number(slots);
 }
 
-/** Full value written to leaderboard points_breakdown.holdings via setHoldingsPoints. */
+/**
+ * Full value written to leaderboard points_breakdown.holdings via setHoldingsPoints.
+ * `nftxPixelEquivalents` = whole PXLAWB held + whole pixels sitting in the wallet's
+ * NFTX LP positions (see nftxApi.summarizeNftxHoldings): a pixel deposited into the
+ * floor market keeps earning exactly what it earned in the wallet (tier 3), so
+ * providing liquidity never costs a player points.
+ */
 export function computeHoldingsLeaderboardScore(
   inventory: NFTInventory,
   tokenBonusPoints: number,
+  nftxPixelEquivalents = 0,
 ): number {
   const nft = computeWeightedNftHoldingsPoints(inventory);
   const bonus = Math.max(0, Math.floor(tokenBonusPoints));
-  return nft + bonus;
+  const nftx = Math.max(0, Math.floor(nftxPixelEquivalents)) * LEADERBOARD_HOLDINGS_TIERS.tier3;
+  return nft + bonus + nftx;
 }

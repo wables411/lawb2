@@ -4,6 +4,8 @@ import Desktop from './components/Desktop';
 import LinuxNavBar from './components/LinuxNavBar';
 import { ThemeToggle } from './components/ThemeToggle';
 import Popup from './components/Popup';
+// Lazy: pulls in the NFTX v4 SDK, only needed once the Pixelawbs popup opens.
+const PixelawbsMintEnded = lazy(() => import('./components/PixelawbsMintEnded'));
 import { createUseStyles } from 'react-jss';
 import { useAppKitSafe } from './hooks/useAppKitSafe';
 import { useConnectionDisplay } from './hooks/useConnectionDisplay';
@@ -54,8 +56,9 @@ function App() {
   const isMobile = useMediaQuery('(max-width: 768px)');
   
   const [activePopup, setActivePopup] = useState<string | null>(null);
-  // Re-open Pixelawbs promo window on homepage load (skip stream mode).
-  // ?tokens=<tab> deep-links the tokens popup instead (arcade FAQ link uses ?tokens=faq).
+  // ?tokens=<tab> deep-links the tokens popup (arcade FAQ link uses ?tokens=faq).
+  // The Pixelawbs mint promo that used to auto-open here is gone: the mint ended
+  // 2026-08-27; the Pixelawbs desktop icon now opens the NFTX market instead.
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
@@ -63,10 +66,7 @@ function App() {
     if (tokensTab === 'lawb' || tokensTab === 'clawb' || tokensTab === 'faq') {
       setLawbTab(tokensTab);
       setActivePopup('lawb-popup');
-      return;
     }
-    if (params.get('stream') === '1') return;
-    setActivePopup((current) => current ?? 'pixelawbs-popup');
   }, []);
   
   const [showWalletMenu, setShowWalletMenu] = useState(false);
@@ -496,40 +496,14 @@ function App() {
         <img src="/assets/lawbsters.gif" alt="Lawbsters" style={{ width: '100%', marginTop: '10px' }} />
       </Popup>
 
-      <Popup id="pixelawbs-popup" isOpen={activePopup === 'pixelawbs-popup'} onClose={closePopup} onMinimize={minimizePopup}>
-        {(() => {
-          const handleCollectHere = (e: React.MouseEvent<HTMLSpanElement>) => {
-            e.preventDefault();
-            setActivePopup(null);
-            setShowMintPopup(true);
-          };
-          return (
-            <>
-              <p style={{marginBottom: '10px'}}>
-                PIXELAWBS NOW MINTING ON ETHEREUM! CONNECT WALLET AND <span style={{color: 'blue', textDecoration: 'underline', cursor: 'pointer'}} onClick={handleCollectHere}>COLLECT HERE</span> OR VISIT <a href="https://www.scatter.art/collection/pixelawbs" target="_blank" rel="noopener noreferrer" style={{textDecoration: 'underline'}}>SCATTER.ART</a>
-              </p>
-              <video
-                controls
-                autoPlay
-                loop
-                muted
-                playsInline
-                src="/assets/pixelawbs.mp4"
-                style={{ width: '100%', marginBottom: '10px' }}
-                preload="auto"
-                poster="/assets/pixelawbsintro.webp"
-              />
-              <p style={{marginBottom: '10px'}}>
-                2222 Pixelated Lawbsters inspired by <a href="https://pixeladymaker.net/" target="_blank" rel="noopener noreferrer" style={{textDecoration: 'underline'}}>PixeladyMaker</a>
-              </p>
-              <p style={{marginBottom: '10px'}}>Chain: Ethereum</p>
-              <p style={{marginBottom: '10px'}}>
-                Collect on <a href="https://opensea.io/collection/pixelawbsters" target="_blank" rel="noopener noreferrer" style={{textDecoration: 'underline'}}>Secondary</a>
-              </p>
-              <img src="/assets/mint.webp" alt="Mint" style={{ maxWidth: '100%' }} />
-            </>
-          );
-        })()}
+      <Popup id="pixelawbs-popup" isOpen={activePopup === 'pixelawbs-popup'} onClose={closePopup} onMinimize={minimizePopup} title="Pixelawbsters">
+        <Suspense fallback={<p style={{ margin: 0 }}>Loading market…</p>}>
+          <PixelawbsMintEnded isMobile={isMobile} />
+        </Suspense>
+        <p style={{ margin: '10px 0 0 0', fontSize: '12px' }}>
+          1,153 Pixelated Lawbsters inspired by <a href="https://pixeladymaker.net/" target="_blank" rel="noopener noreferrer" style={{textDecoration: 'underline'}}>PixeladyMaker</a> · Ethereum ·{' '}
+          <a href="https://opensea.io/collection/pixelawbsters" target="_blank" rel="noopener noreferrer" style={{textDecoration: 'underline'}}>OpenSea</a>
+        </p>
       </Popup>
 
       <Popup id="asciilawbs-popup" isOpen={activePopup === 'asciilawbs-popup'} onClose={closePopup} onMinimize={minimizePopup}>

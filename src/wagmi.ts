@@ -62,6 +62,9 @@ const viteRpc = (key: string): string | undefined => {
 function mainnetFallbackTransport() {
   const urls = [
     viteRpc('VITE_MAINNET_RPC_URL'),
+    // publicnode first: rpc.ankr.com now rejects keyless requests (401 "Unauthorized"),
+    // so every mainnet read was paying a failed round-trip before the blockscout fallback.
+    'https://ethereum-rpc.publicnode.com',
     'https://rpc.ankr.com/eth',
     'https://eth.blockscout.com/api/eth-rpc',
     // NB: eth.llamarpc.com removed — it rejects browser requests with a CORS

@@ -8,6 +8,7 @@ import { useAppKitSafe as useAppKit } from '../hooks/useAppKitSafe';
 import MobileNFTGallery from './MobileNFTGallery';
 import MobileMintPopup from './MobileMintPopup';
 import MobilePopup98 from './MobilePopup98';
+import PixelawbsMintEnded from '../components/PixelawbsMintEnded';
 import MemeGenerator from '../components/MemeGenerator';
 import AsciiLawbsterMint from '../components/AsciiLawbsterMint';
 import { playIconClickSound } from '../utils/sound';
@@ -315,10 +316,8 @@ const Mobile = () => {
     return () => window.clearInterval(interval);
   }, []);
 
-  // Re-open Pixelawbs promo popup on mobile homepage load.
-  useEffect(() => {
-    setShowPixelawbsPopup(true);
-  }, []);
+  // The Pixelawbs mint promo no longer auto-opens (mint ended 2026-08-27); the
+  // Pixelawbs icon opens the NFTX market popup on demand.
 
 
   if (activeView === 'gallery') {
@@ -549,25 +548,10 @@ const Mobile = () => {
       {/* Pixelawbs Popup (on load) */}
       {showPixelawbsPopup && (
         <MobilePopup98 isOpen={showPixelawbsPopup} onClose={() => setShowPixelawbsPopup(false)} title="Pixelawbs">
-          <p style={{marginBottom: '10px'}}>
-            PIXELAWBS NOW MINTING ON ETHEREUM! CONNECT WALLET AND <span style={{color: '#ff0000', textDecoration: 'underline', cursor: 'pointer'}} onClick={() => { setShowPixelawbsPopup(false); setShowMintPopup(true); }}>COLLECT HERE</span> OR VISIT <a href="https://www.scatter.art/collection/pixelawbs" target="_blank" rel="noopener noreferrer" style={{textDecoration: 'underline'}}>SCATTER.ART</a>
-          </p>
-          <video
-            controls
-            autoPlay
-            loop
-            muted
-            playsInline
-            src="/assets/pixelawbs.mp4"
-            style={{ width: '100%', marginBottom: '10px' }}
-            preload="auto"
-            poster="/assets/pixelawbsintro.webp"
-          />
-          <p style={{marginBottom: '10px'}}>
-            2222 Pixelated Lawbsters inspired by <a href="https://pixeladymaker.net/" target="_blank" rel="noopener noreferrer" style={{textDecoration: 'underline'}}>PixeladyMaker</a>
-          </p>
-          <p style={{marginBottom: '10px'}}>
-            <a href="https://opensea.io/collection/pixelawbsters" target="_blank" rel="noopener noreferrer" style={{textDecoration: 'underline'}}>Secondary</a>
+          {showPixelawbsPopup && <PixelawbsMintEnded isMobile />}
+          <p style={{ margin: '10px 0 0 0', fontSize: '13px' }}>
+            1,153 Pixelated Lawbsters inspired by <a href="https://pixeladymaker.net/" target="_blank" rel="noopener noreferrer" style={{textDecoration: 'underline'}}>PixeladyMaker</a> ·{' '}
+            <a href="https://opensea.io/collection/pixelawbsters" target="_blank" rel="noopener noreferrer" style={{textDecoration: 'underline'}}>OpenSea</a>
           </p>
         </MobilePopup98>
       )}
@@ -580,12 +564,7 @@ const Mobile = () => {
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', padding: '10px' }}>
             <button
-              onClick={() => {
-                setMintPopupType('pixelawbs');
-                if (chainId !== mainnet.id) {
-                  alert('Please switch to Ethereum mainnet to mint Pixelawbs');
-                }
-              }}
+              onClick={() => setMintPopupType('pixelawbs')}
               style={{
                 background: '#00ffff',
                 color: '#000',
@@ -601,7 +580,7 @@ const Mobile = () => {
                 WebkitTapHighlightColor: 'transparent'
               }}
             >
-              PIXELAWBS (ETH)
+              PIXELAWBS (ETH) — MINT ENDED
             </button>
             <button
               onClick={() => setMintPopupType('asciilawbs')}
@@ -706,24 +685,12 @@ const Mobile = () => {
         <img src="/assets/lawbstarzhotelroom.png" alt="Lawbstarz Hotel Room" style={{ maxWidth: '100%', marginTop: '10px' }} />
         <img src="/assets/tile06-lawbstarz-djset.webp" alt="Lawbstarz DJ Set" style={{ maxWidth: '100%', marginTop: '10px' }} />
       </MobilePopup98>
-      {/* Pixelawbs Popup */}
-      <MobilePopup98 isOpen={showPixelawbs} onClose={() => setShowPixelawbs(false)} title="Pixelawbs">
-        <p style={{marginBottom: '10px'}}>
-          PIXELAWBS NOW MINTING ON ETHEREUM! CONNECT WALLET AND <span style={{color: '#ff0000', textDecoration: 'underline', cursor: 'pointer'}} onClick={() => { setShowPixelawbs(false); setShowMintPopup(true); }}>COLLECT HERE</span> OR VISIT <a href="https://www.scatter.art/collection/pixelawbs" target="_blank" rel="noopener noreferrer" style={{textDecoration: 'underline'}}>SCATTER.ART</a>
-        </p>
-        <video
-          controls
-          autoPlay
-          loop
-          muted
-          playsInline
-          src="/assets/pixelawbs.mp4"
-          style={{ width: '100%', marginBottom: '10px' }}
-          preload="auto"
-          poster="/assets/pixelawbsintro.webp"
-        />
-        <p style={{marginBottom: '10px'}}>
-          2222 Pixelated Lawbsters inspired by <a href="https://pixeladymaker.net/" target="_blank" rel="noopener noreferrer" style={{textDecoration: 'underline'}}>PixeladyMaker</a>
+      {/* Pixelawbs Popup — mint ended 2026-08-27; NFTX market instead of the old promo */}
+      <MobilePopup98 isOpen={showPixelawbs} onClose={() => setShowPixelawbs(false)} title="Pixelawbsters">
+        {showPixelawbs && <PixelawbsMintEnded isMobile />}
+        <p style={{ margin: '10px 0 0 0', fontSize: '13px' }}>
+          1,153 Pixelated Lawbsters inspired by <a href="https://pixeladymaker.net/" target="_blank" rel="noopener noreferrer" style={{textDecoration: 'underline'}}>PixeladyMaker</a> · Ethereum ·{' '}
+          <a href="https://opensea.io/collection/pixelawbsters" target="_blank" rel="noopener noreferrer" style={{textDecoration: 'underline'}}>OpenSea</a>
         </p>
       </MobilePopup98>
       {/* Halloween Popup */}

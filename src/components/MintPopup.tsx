@@ -9,6 +9,7 @@ import { useChainId, useSwitchChain, useWalletClient, useReadContract, usePublic
 import { mainnet } from 'wagmi/chains';
 import { useMediaQuery, useMobileCapabilities } from '../hooks/useMediaQuery';
 import AsciiLawbsterMint from './AsciiLawbsterMint';
+import PixelawbsMintEnded from './PixelawbsMintEnded';
 
 const useStyles = createUseStyles({
   popup: {
@@ -385,7 +386,9 @@ const MintPopup: React.FC<MintPopupProps> = ({ isOpen, onClose, onMinimize, wall
   };
 
   useEffect(() => {
-    if (isOpen && walletAddress && mintType === 'pixelawbs') {
+    // Mint ended 2026-08-27: the pixelawbs branch renders the NFTX market now, so the
+    // Scatter invite-list/stats fetches below are skipped (`never` keeps the code compiling).
+    if (isOpen && walletAddress && (mintType as never) === 'pixelawbs') {
       void loadEligibleLists();
       void loadCollectionData();
     }
@@ -856,7 +859,7 @@ const MintPopup: React.FC<MintPopupProps> = ({ isOpen, onClose, onMinimize, wall
 
   const getWindowTitle = () => {
     if (mintType === 'selection') return 'Select Mint Type';
-    if (mintType === 'pixelawbs') return 'Mint Pixelawbster';
+    if (mintType === 'pixelawbs') return 'Pixelawbsters — Mint Ended';
     if (mintType === 'asciilawbs') return 'Mint ASCII Lawbsters';
     return 'Mint';
   };
@@ -867,13 +870,12 @@ const MintPopup: React.FC<MintPopupProps> = ({ isOpen, onClose, onMinimize, wall
       <button
         className={classes.selectionButton}
         onClick={() => {
+          setError(null);
           setMintType('pixelawbs');
-          if (chainId !== mainnet.id) {
-            setError('Please switch to Ethereum mainnet to mint Pixelawbs');
-          }
         }}
+        title="Public mint closed 2026-08-27 — opens the NFTX floor market"
       >
-        PIXELAWBS (ETH)
+        PIXELAWBS (ETH) — MINT ENDED
       </button>
       <button
         className={classes.selectionButton}
@@ -884,6 +886,7 @@ const MintPopup: React.FC<MintPopupProps> = ({ isOpen, onClose, onMinimize, wall
     </div>
   );
 
+  // Legacy mint screen, unreachable since the mint closed; kept for the reveal styling.
   const renderPixelawbsContent = () => (
     <>
       {/* Collection Stats */}
@@ -1240,7 +1243,8 @@ const MintPopup: React.FC<MintPopupProps> = ({ isOpen, onClose, onMinimize, wall
           </button>
         )}
         {mintType === 'selection' && renderSelectionScreen()}
-        {mintType === 'pixelawbs' && renderPixelawbsContent()}
+        {mintType === 'pixelawbs' && <PixelawbsMintEnded isMobile={isMobile} />}
+        {void renderPixelawbsContent}
           {mintType === 'asciilawbs' && (
             <AsciiLawbsterMint 
               walletAddress={walletAddress}

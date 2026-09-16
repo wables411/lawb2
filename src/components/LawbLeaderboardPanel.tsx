@@ -355,6 +355,15 @@ export const LawbLeaderboardPanel: React.FC<{ isMobile?: boolean }> = ({ isMobil
                       {reefByKey[key].runs} {reefByKey[key].runs === 1 ? 'run' : 'runs'}
                     </div>
                   )}
+                  {entry.nftx && (entry.nftx.pxlawb >= 1 || entry.nftx.lp_pixels >= 1) && (
+                    <div
+                      style={{ fontSize: 10, color: '#4a3f8a', fontWeight: 700, whiteSpace: 'nowrap' }}
+                      title="Pixelawbsters on the NFTX v4 floor market — PXLAWB held and pixels providing liquidity (refreshed with holdings)"
+                    >
+                      ▣ PXLAWB {entry.nftx.pxlawb.toFixed(entry.nftx.pxlawb >= 10 ? 0 : 1)}
+                      {entry.nftx.lp_pixels >= 1 ? ` · LP ${entry.nftx.lp_pixels} px` : ''}
+                    </div>
+                  )}
                 </span>
                 <span style={{ textAlign: 'right', fontWeight: 700 }}>
                   {pointsForFilter(entry, filter)}
