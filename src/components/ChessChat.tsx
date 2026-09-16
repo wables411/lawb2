@@ -36,8 +36,8 @@ interface ChessChatProps {
   isDraggable?: boolean;
   isResizable?: boolean;
   isMobile?: boolean;
-  /** Which tab to show when the chat opens. Defaults to 'public'. */
-  initialTab?: 'public' | 'clawb' | 'remilia';
+  /** Which tab to show when the chat opens. Defaults to 'remilia' (RemiliaNET global chat). */
+  initialTab?: 'clawb' | 'remilia';
 }
 
 export const ChessChat: React.FC<ChessChatProps> = ({
@@ -47,7 +47,7 @@ export const ChessChat: React.FC<ChessChatProps> = ({
   isDraggable = true,
   isResizable = true,
   isMobile = false,
-  initialTab = 'public'
+  initialTab = 'remilia'
 }) => {
   const { address: walletAddress, isConnected } = useAccount();
   const location = useLocation();
@@ -58,11 +58,13 @@ export const ChessChat: React.FC<ChessChatProps> = ({
   // Chat state
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [newMessage, setNewMessage] = useState('');
-  // Start in the room we already know we want: mounting in 'public' and letting the
-  // auto-switch effect flip to 'private' costs a wasted 100-message public read and
-  // leaves a half-finished load behind.
-  const [currentRoom, setCurrentRoom] = useState<'public' | 'private' | 'clawb' | 'remilia'>(
-    () => (initialTab === 'clawb' || initialTab === 'remilia' ? initialTab : currentInviteCode ? 'private' : 'public')
+  // Start in the room we already know we want: mounting elsewhere and letting the
+  // auto-switch effect flip to 'private' would leave a half-finished load behind.
+  // The site's own Firebase public room is gone (owner directive 2026-09-08): global chat
+  // is RemiliaNET's room, mirrored read-only. Firebase is only touched for in-match
+  // game chat ('private', keyed by invite code).
+  const [currentRoom, setCurrentRoom] = useState<'private' | 'clawb' | 'remilia'>(
+    () => (initialTab === 'clawb' ? 'clawb' : currentInviteCode ? 'private' : 'remilia')
   );
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -135,6 +137,8 @@ export const ChessChat: React.FC<ChessChatProps> = ({
 
   // Load messages from Firebase
   const loadMessages = useCallback(async () => {
+    // Only in-match chat lives in Firebase; RemiliaNET/Clawb tabs never open a listener.
+    if (currentRoom !== 'private') return;
     if (!isOpen) {
       return;
     }
@@ -202,9 +206,7 @@ export const ChessChat: React.FC<ChessChatProps> = ({
       }
       
       const db = getFirebaseDatabase();
-      const roomPath = currentRoom === 'public' 
-        ? 'chess_chat/public/messages'
-        : `chess_chat/private/${currentInviteCode}/messages`;
+      const roomPath = `chess_chat/private/${currentInviteCode}/messages`;
       
       const messagesRef = ref(db, roomPath);
       const messagesQuery = query(messagesRef, orderByChild('timestamp'), limitToLast(100));
@@ -389,15 +391,13 @@ export const ChessChat: React.FC<ChessChatProps> = ({
       displayName: displayName,
       message: newMessage.trim(),
       timestamp: Date.now(),
-      room: currentRoom,
-      ...(currentRoom === 'private' && { inviteCode: currentInviteCode })
+      room: 'private' as const,
+      inviteCode: currentInviteCode,
     };
     
     try {
       const db = getFirebaseDatabase();
-      const roomPath = currentRoom === 'public' 
-        ? 'chess_chat/public/messages'
-        : `chess_chat/private/${currentInviteCode}/messages`;
+      const roomPath = `chess_chat/private/${currentInviteCode}/messages`;
       
       const messagesRef = ref(db, roomPath);
       await push(messagesRef, messageData);
@@ -481,11 +481,7 @@ export const ChessChat: React.FC<ChessChatProps> = ({
     }
   }, [isResizing, resizeStart]);
   
-  // Switch between public, private, and clawb chat
-  const switchToPublic = () => {
-    setCurrentRoom('public');
-  };
-  
+  // Switch between private (in-match), clawb and RemiliaNET chat
   const switchToPrivate = () => {
     if (currentInviteCode) {
       setCurrentRoom('private');
@@ -596,22 +592,19 @@ export const ChessChat: React.FC<ChessChatProps> = ({
     }
   }, [initialTab, isOpen]);
 
-  // Auto-switch to private chat when in a game, or ensure public when no invite code
+  // Auto-switch to game chat when a match starts; fall back to RemiliaNET when it ends
   useEffect(() => {
-    if (currentInviteCode && currentRoom === 'public') {
+    if (currentInviteCode && currentRoom === 'remilia') {
       setCurrentRoom('private');
-    } else if (!currentInviteCode) {
-      // Default to public when there's no invite code (but not if on clawb tab)
-      if (currentRoom === 'private') {
-        setCurrentRoom('public');
-      }
+    } else if (!currentInviteCode && currentRoom === 'private') {
+      setCurrentRoom('remilia');
     }
   }, [currentInviteCode]);
-  
-  // Reset to public room when chat opens without invite code (but not if on clawb tab)
+
+  // A game room without an invite code is meaningless — send it to RemiliaNET
   useEffect(() => {
     if (isOpen && !currentInviteCode && currentRoom === 'private') {
-      setCurrentRoom('public');
+      setCurrentRoom('remilia');
     }
   }, [isOpen, currentInviteCode, currentRoom]);
   
@@ -712,7 +705,7 @@ export const ChessChat: React.FC<ChessChatProps> = ({
         >
           <div className="chat-title">
             <span className="chat-icon">💬</span>
-            {currentRoom === 'public' ? 'Public Chat' : currentRoom === 'remilia' ? 'RemiliaNET' : 'Game Chat'}
+            {currentRoom === 'remilia' ? 'RemiliaNET' : currentRoom === 'clawb' ? 'Clawb' : 'Game Chat'}
           </div>
           <div className="chat-controls">
             <button className="chat-btn minimize-btn" onClick={onMinimize}>_</button>
@@ -722,12 +715,6 @@ export const ChessChat: React.FC<ChessChatProps> = ({
       
       {/* Chat Room Tabs */}
       <div className="chat-tabs">
-        <button
-          className={`chat-tab ${currentRoom === 'public' ? 'active' : ''}`}
-          onClick={switchToPublic}
-        >
-          Public Chat
-        </button>
         {currentInviteCode && (
           <button
             className={`chat-tab ${currentRoom === 'private' ? 'active' : ''}`}
@@ -761,7 +748,7 @@ export const ChessChat: React.FC<ChessChatProps> = ({
       {currentRoom === 'remilia' && <RemichatFeed isMobile={isMobile} />}
 
       {/* Messages Area — Public / Private */}
-      {currentRoom !== 'clawb' && currentRoom !== 'remilia' && (
+      {currentRoom === 'private' && (
         <>
           <div className="chat-messages">
             {/* Connection Status */}
