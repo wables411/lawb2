@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import RemichatFeed from './RemichatFeed';
 import { useAccount } from 'wagmi';
 import { useLocation } from 'react-router-dom';
 import { database, getFirebaseDatabase } from '../firebaseApp';
@@ -36,7 +37,7 @@ interface ChessChatProps {
   isResizable?: boolean;
   isMobile?: boolean;
   /** Which tab to show when the chat opens. Defaults to 'public'. */
-  initialTab?: 'public' | 'clawb';
+  initialTab?: 'public' | 'clawb' | 'remilia';
 }
 
 export const ChessChat: React.FC<ChessChatProps> = ({
@@ -60,8 +61,8 @@ export const ChessChat: React.FC<ChessChatProps> = ({
   // Start in the room we already know we want: mounting in 'public' and letting the
   // auto-switch effect flip to 'private' costs a wasted 100-message public read and
   // leaves a half-finished load behind.
-  const [currentRoom, setCurrentRoom] = useState<'public' | 'private' | 'clawb'>(
-    () => (initialTab === 'clawb' ? 'clawb' : currentInviteCode ? 'private' : 'public')
+  const [currentRoom, setCurrentRoom] = useState<'public' | 'private' | 'clawb' | 'remilia'>(
+    () => (initialTab === 'clawb' || initialTab === 'remilia' ? initialTab : currentInviteCode ? 'private' : 'public')
   );
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -494,6 +495,12 @@ export const ChessChat: React.FC<ChessChatProps> = ({
   const switchToClawb = () => {
     setCurrentRoom('clawb');
   };
+
+  // RemiliaNET global chat, read-only mirror (owner directive 2026-09-08: this room
+  // replaces the site's own public chat once posting lands).
+  const switchToRemilia = () => {
+    setCurrentRoom('remilia');
+  };
   
   // Effects
   useEffect(() => {
@@ -705,7 +712,7 @@ export const ChessChat: React.FC<ChessChatProps> = ({
         >
           <div className="chat-title">
             <span className="chat-icon">💬</span>
-            {currentRoom === 'public' ? 'Public Chat' : 'Game Chat'}
+            {currentRoom === 'public' ? 'Public Chat' : currentRoom === 'remilia' ? 'RemiliaNET' : 'Game Chat'}
           </div>
           <div className="chat-controls">
             <button className="chat-btn minimize-btn" onClick={onMinimize}>_</button>
@@ -730,6 +737,13 @@ export const ChessChat: React.FC<ChessChatProps> = ({
           </button>
         )}
         <button
+          className={`chat-tab ${currentRoom === 'remilia' ? 'active' : ''}`}
+          onClick={switchToRemilia}
+          title="RemiliaNET global chat — live, read-only"
+        >
+          RemiliaNET
+        </button>
+        <button
           className={`chat-tab ${currentRoom === 'clawb' ? 'active' : ''}`}
           onClick={switchToClawb}
         >
@@ -743,8 +757,11 @@ export const ChessChat: React.FC<ChessChatProps> = ({
         </button>
       </div>
       
+      {/* Messages Area — RemiliaNET (static mirror, no Firebase) */}
+      {currentRoom === 'remilia' && <RemichatFeed isMobile={isMobile} />}
+
       {/* Messages Area — Public / Private */}
-      {currentRoom !== 'clawb' && (
+      {currentRoom !== 'clawb' && currentRoom !== 'remilia' && (
         <>
           <div className="chat-messages">
             {/* Connection Status */}

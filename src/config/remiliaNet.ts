@@ -54,6 +54,12 @@ export const REMILIA_SCOPES = ['openid', getViteEnvValue('VITE_REMILIA_EXTRA_SCO
   .filter(Boolean)
   .join(' ');
 
+/**
+ * Read-only mirror of RemiliaNET global chat, published by the droplet
+ * (elo-indexer/remichat.mjs) — static JSON, CDN-cached, no credential in the browser.
+ */
+export const REMICHAT_URL = getViteEnvValue('VITE_REMICHAT_URL') || 'https://chess.lawb.xyz/remichat.json';
+
 export function remiliaCallbackUrl(): string {
   return `${window.location.origin}${REMILIA_CALLBACK_PATH}`;
 }

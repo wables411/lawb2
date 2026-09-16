@@ -36,6 +36,8 @@ curl -fsS -o indexer.mjs https://raw.githubusercontent.com/wables411/lawb2/main/
 curl -fsS -o remiliaAnnounce.mjs https://raw.githubusercontent.com/wables411/lawb2/main/elo-indexer/remiliaAnnounce.mjs
 # Tides activity feed (dive-console overhaul step 2) — separate cron, same state dir.
 curl -fsS -o tides.mjs https://raw.githubusercontent.com/wables411/lawb2/main/elo-indexer/tides.mjs
+# Remichat mirror (RemiliaNET global chat -> /remichat.json); credentials come from remilia.env.
+curl -fsS -o remichat.mjs https://raw.githubusercontent.com/wables411/lawb2/main/elo-indexer/remichat.mjs
 
 # Smoke test (no Firebase write): scans all three chains and replays.
 echo "smoke test (dry run)..."
@@ -105,7 +107,35 @@ for cfg in /etc/nginx/sites-enabled/*; do
     fi
 done
 
-if [ "$NGINX_WIRED" = yes ] || [ "$TIDES_WIRED" = yes ]; then
+# And /remichat.json (chat ticker — same short cache).
+CHAT_WIRED=no
+for cfg in /etc/nginx/sites-enabled/*; do
+    [ -f "$cfg" ] || continue
+    grep -q "chess.lawb.xyz" "$cfg" || continue
+    if grep -q "location = /remichat.json" "$cfg"; then
+        echo "nginx: $cfg already serves /remichat.json"
+        CHAT_WIRED=yes
+        continue
+    fi
+    cp "$cfg" "$cfg.bak-remichat"
+    awk '{ print } /server_name[^;]*chess\.lawb\.xyz/ {
+        print "    location = /remichat.json {";
+        print "        alias /var/www/elo/remichat.json;";
+        print "        default_type application/json;";
+        print "        add_header Access-Control-Allow-Origin *;";
+        print "        add_header Cache-Control \"public, max-age=30\";";
+        print "    }";
+    }' "$cfg.bak-remichat" > "$cfg"
+    if nginx -t 2>/dev/null; then
+        CHAT_WIRED=yes
+        echo "nginx: wired /remichat.json into $cfg"
+    else
+        mv "$cfg.bak-remichat" "$cfg"
+        echo "!! nginx config test FAILED after edit — restored $cfg untouched"
+    fi
+done
+
+if [ "$NGINX_WIRED" = yes ] || [ "$TIDES_WIRED" = yes ] || [ "$CHAT_WIRED" = yes ]; then
     systemctl reload nginx && echo "nginx reloaded"
 fi
 if [ "$NGINX_WIRED" != yes ]; then
@@ -134,9 +164,21 @@ TIDES_OUT_DIR=/var/www/elo node tides.mjs >> tides.log 2>&1
 EOF
 chmod +x run-tides.sh
 
+# Remichat cron wrapper: sources the API-key credentials, own log, same cap.
+cat > run-remichat.sh << 'EOF'
+#!/bin/bash
+cd /root/elo-indexer
+[ -f remichat.log ] && [ "$(stat -c%s remichat.log)" -gt 1000000 ] && tail -c 200000 remichat.log > remichat.log.tmp && mv remichat.log.tmp remichat.log
+echo "--- $(date -u '+%F %T')" >> remichat.log
+[ -f /root/elo-indexer/remilia.env ] && set -a && . /root/elo-indexer/remilia.env && set +a
+REMICHAT_OUT_DIR=/var/www/elo node remichat.mjs >> remichat.log 2>&1
+EOF
+chmod +x run-remichat.sh
+
 # First real publish right now (also proves the whole path before the cron takes over).
 ELO_OUT_DIR=/var/www/elo node indexer.mjs
 TIDES_OUT_DIR=/var/www/elo node tides.mjs
+./run-remichat.sh && tail -n 1 remichat.log
 echo -n "public check: "
 curl -s -o /dev/null -w "https://chess.lawb.xyz/elo.json -> HTTP %{http_code}\n" https://chess.lawb.xyz/elo.json || true
 echo -n "public check: "
@@ -154,6 +196,12 @@ if ! crontab -l 2>/dev/null | grep -q 'elo-indexer/run-tides.sh'; then
     echo "tides cron installed: every 2 minutes"
 else
     echo "tides cron already installed"
+fi
+if ! crontab -l 2>/dev/null | grep -q 'elo-indexer/run-remichat.sh'; then
+    (crontab -l 2>/dev/null; echo "* * * * * /root/elo-indexer/run-remichat.sh") | crontab -
+    echo "remichat cron installed: every minute"
+else
+    echo "remichat cron already installed"
 fi
 
 echo ""

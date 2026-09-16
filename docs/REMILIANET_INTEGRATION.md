@@ -205,3 +205,33 @@ Owner registration is now TWO applications, both worth doing in one portal visit
 1. **Login (public)** — as §"What the owner has to do" above.
 2. **API key (confidential)** — scopes `remilia:chat.read` + `remilia:directory.read`;
    secret arrives after their approval; droplet-only, never the bundle.
+
+
+## Status 2026-09-16 — both applications approved
+
+- **Login (public)** client id `tpa-lawb-xyz` — approved. Keycloak serves the sign-in
+  form for both registered redirect URIs (`https://lawb.xyz/remilia-callback.html` and
+  `http://localhost:5173/remilia-callback.html`). Set `VITE_REMILIA_CLIENT_ID` /
+  `REMILIA_CLIENT_ID` in Netlify to turn the link UI + function on.
+- **API key (confidential)** client id `tpa-lawb-xyz-chat-mirror` — approved, scopes
+  `remilia:chat.read` + `remilia:directory.read`. Secret lives ONLY in
+  `/root/elo-indexer/remilia.env` on the droplet (`chmod 600`), as
+  `REMILIA_API_CLIENT_ID` / `REMILIA_API_CLIENT_SECRET`.
+- `offline_access` is in the realm's `scopes_supported` even though the portal
+  checklist does not list it — the announcer's refresh token is available.
+
+### Remichat mirror (live)
+
+`elo-indexer/remichat.mjs` mints an app-only token (cached in
+`state/remichat-token.json`, 15 min), reads `GET /global-chat/messages?limit=50`
+and publishes **https://chess.lawb.xyz/remichat.json** (CORS `*`, `max-age=30`);
+cron every minute via `run-remichat.sh` (installed by `deploy-elo-indexer.sh`).
+Payload: `{ generated_at, count, messages: [{ id, handle, display_name, avatar_url,
+text, created_at }] }`, oldest first, text capped at 1000 chars, control chars
+stripped. **No moderation layer** — it carries whatever the room says.
+
+Frontend: `src/components/RemichatFeed.tsx` renders the mirror inside the chat
+window as a **RemiliaNET** tab (`ChessChat.tsx`), refreshing once a minute while
+open. Read-only for now; posting is user-delegated `chat.write` (next step), and
+after that the site's own public chat comes out (owner directive 2026-09-08 —
+in-match game chat stays).
