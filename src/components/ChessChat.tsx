@@ -7,14 +7,6 @@ import { ref, push, onValue, set, query, orderByChild, limitToLast, get } from '
 import { getDisplayName as getDisplayNameUtil } from '../utils/displayName';
 import { ipfsToHttp } from '../utils/ipfs';
 import { firebaseProfiles } from '../firebaseProfiles';
-import {
-  sendClawbMessage,
-  listenToClawbResponses,
-  listenToVisitorMessages as listenToClawbVisitorMessages,
-  listenToClawbStatus,
-  type ClawbChatMessage,
-  type ClawbStatus,
-} from '../firebaseClawb';
 // Removed blocking connection test - loading data directly with timeout
 import './ChessChat.css';
 
@@ -36,8 +28,6 @@ interface ChessChatProps {
   isDraggable?: boolean;
   isResizable?: boolean;
   isMobile?: boolean;
-  /** Which tab to show when the chat opens. Defaults to 'remilia' (RemiliaNET global chat). */
-  initialTab?: 'clawb' | 'remilia';
 }
 
 export const ChessChat: React.FC<ChessChatProps> = ({
@@ -46,8 +36,7 @@ export const ChessChat: React.FC<ChessChatProps> = ({
   currentInviteCode,
   isDraggable = true,
   isResizable = true,
-  isMobile = false,
-  initialTab = 'remilia'
+  isMobile = false
 }) => {
   const { address: walletAddress, isConnected } = useAccount();
   const location = useLocation();
@@ -63,8 +52,8 @@ export const ChessChat: React.FC<ChessChatProps> = ({
   // The site's own Firebase public room is gone (owner directive 2026-09-08): global chat
   // is RemiliaNET's room, mirrored read-only. Firebase is only touched for in-match
   // game chat ('private', keyed by invite code).
-  const [currentRoom, setCurrentRoom] = useState<'private' | 'clawb' | 'remilia'>(
-    () => (initialTab === 'clawb' ? 'clawb' : currentInviteCode ? 'private' : 'remilia')
+  const [currentRoom, setCurrentRoom] = useState<'private' | 'remilia'>(() =>
+    currentInviteCode ? 'private' : 'remilia',
   );
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,12 +61,6 @@ export const ChessChat: React.FC<ChessChatProps> = ({
   const [displayNameMap, setDisplayNameMap] = useState<Record<string, string>>({});
   const [profilePictureMap, setProfilePictureMap] = useState<Record<string, string>>({});
 
-  // Clawb chat state
-  const [clawbStatus, setClawbStatus] = useState<ClawbStatus | null>(null);
-  const [clawbMessages, setClawbMessages] = useState<ClawbChatMessage[]>([]);
-  const [clawbVisitorMessages, setClawbVisitorMessages] = useState<ClawbChatMessage[]>([]);
-  const [clawbInput, setClawbInput] = useState('');
-  const [clawbSending, setClawbSending] = useState(false);
   
   // Draggable/Resizable state
   const [position, setPosition] = useState({ x: 20, y: 20 });
@@ -137,7 +120,7 @@ export const ChessChat: React.FC<ChessChatProps> = ({
 
   // Load messages from Firebase
   const loadMessages = useCallback(async () => {
-    // Only in-match chat lives in Firebase; RemiliaNET/Clawb tabs never open a listener.
+    // Only in-match chat lives in Firebase; the RemiliaNET tab never opens a listener.
     if (currentRoom !== 'private') return;
     if (!isOpen) {
       return;
@@ -273,112 +256,6 @@ export const ChessChat: React.FC<ChessChatProps> = ({
     }
   }, [isOpen, currentRoom, currentInviteCode, isMobile, teardownLoad]);
 
-  // --- Clawb tab: Firebase subscriptions ---
-  // Always subscribe to status when chat is open (for the tab status dot)
-  useEffect(() => {
-    if (!isOpen) return;
-    const unsub = listenToClawbStatus(setClawbStatus);
-    return unsub;
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (!isOpen || currentRoom !== 'clawb') return;
-    const unsub = listenToClawbResponses(setClawbMessages);
-    return unsub;
-  }, [isOpen, currentRoom]);
-
-  useEffect(() => {
-    if (!isOpen || currentRoom !== 'clawb') return;
-    const unsub = listenToClawbVisitorMessages(setClawbVisitorMessages);
-    return unsub;
-  }, [isOpen, currentRoom]);
-
-  // Fetch display names + pfps for Clawb visitor messages
-  useEffect(() => {
-    if (clawbVisitorMessages.length === 0) return;
-    const fetchClawbVisitorNames = async () => {
-      const uniqueAddresses = new Set<string>();
-      clawbVisitorMessages.forEach(msg => {
-        if (msg.author && msg.author !== 'anonymous' && msg.author.startsWith('0x')) {
-          uniqueAddresses.add(msg.author.toLowerCase());
-        }
-      });
-      const addressesToFetch = Array.from(uniqueAddresses).filter(addr =>
-        !fetchedAddressesRef.current.has(addr) && !displayNameMap[addr]
-      );
-      if (addressesToFetch.length === 0) return;
-      const newNames: Record<string, string> = {};
-      const newPics: Record<string, string> = {};
-      const promises = addressesToFetch.map(async (addr) => {
-        fetchedAddressesRef.current.add(addr);
-        try {
-          const dn = await getDisplayNameUtil(addr);
-          newNames[addr] = dn;
-          try {
-            const profile = await firebaseProfiles.getProfile(addr);
-            newPics[addr] = ipfsToHttp(profile?.profile_picture?.image_url) || '/images/sticker4.png';
-          } catch { newPics[addr] = '/images/sticker4.png'; }
-        } catch {
-          newNames[addr] = formatAddress(addr);
-          newPics[addr] = '/images/sticker4.png';
-        }
-      });
-      await Promise.all(promises);
-      setDisplayNameMap(prev => ({ ...prev, ...newNames }));
-      setProfilePictureMap(prev => ({ ...prev, ...newPics }));
-    };
-    void fetchClawbVisitorNames();
-  }, [clawbVisitorMessages, displayNameMap]);
-
-  // Merged Clawb display messages
-  const clawbDisplayMessages = React.useMemo(() => {
-    const merged: { id: string; author: string; authorAddress: string; message: string; timestamp: number; isClawb: boolean }[] = [];
-    for (const msg of clawbMessages) {
-      merged.push({
-        id: msg.id,
-        author: 'Clawb',
-        authorAddress: '',
-        message: msg.message,
-        timestamp: typeof msg.timestamp === 'number' ? msg.timestamp : 0,
-        isClawb: true,
-      });
-    }
-    for (const msg of clawbVisitorMessages) {
-      const addr = msg.author?.toLowerCase() || '';
-      const resolvedName = msg.author === 'anonymous'
-        ? 'anon'
-        : displayNameMap[addr] || `${msg.author.slice(0, 6)}...${msg.author.slice(-4)}`;
-      merged.push({
-        id: msg.id,
-        author: resolvedName,
-        authorAddress: addr,
-        message: msg.message,
-        timestamp: typeof msg.timestamp === 'number' ? msg.timestamp : 0,
-        isClawb: false,
-      });
-    }
-    merged.sort((a, b) => a.timestamp - b.timestamp);
-    return merged;
-  }, [clawbMessages, clawbVisitorMessages, displayNameMap]);
-
-  // Send message to Clawb
-  const sendClawbMsg = useCallback(async () => {
-    const text = clawbInput.trim();
-    if (!text || clawbSending) return;
-    setClawbSending(true);
-    setClawbInput('');
-    try {
-      const author = walletAddress || 'anonymous';
-      const page = location.pathname;
-      await sendClawbMessage(text, author, page);
-    } catch (err) {
-      console.error('[ClawbChat] Failed to send:', err);
-      setClawbInput(text);
-    } finally {
-      setClawbSending(false);
-    }
-  }, [clawbInput, clawbSending, walletAddress, location.pathname]);
-
   // Send message to Firebase
   const sendMessage = async () => {
     if (!newMessage.trim() || !isConnected || !walletAddress) return;
@@ -481,15 +358,11 @@ export const ChessChat: React.FC<ChessChatProps> = ({
     }
   }, [isResizing, resizeStart]);
   
-  // Switch between private (in-match), clawb and RemiliaNET chat
+  // Switch between private (in-match) and RemiliaNET chat
   const switchToPrivate = () => {
     if (currentInviteCode) {
       setCurrentRoom('private');
     }
-  };
-
-  const switchToClawb = () => {
-    setCurrentRoom('clawb');
   };
 
   // RemiliaNET global chat, read-only mirror (owner directive 2026-09-08: this room
@@ -526,12 +399,6 @@ export const ChessChat: React.FC<ChessChatProps> = ({
     scrollToBottom();
   }, [messages]);
 
-  // Scroll to bottom when Clawb messages update
-  useEffect(() => {
-    if (currentRoom === 'clawb') {
-      scrollToBottom();
-    }
-  }, [clawbDisplayMessages, currentRoom]);
   
   // Fetch display names and profile pictures for all unique wallet addresses in messages
   useEffect(() => {
@@ -585,13 +452,6 @@ export const ChessChat: React.FC<ChessChatProps> = ({
     void fetchDisplayNamesAndPictures();
   }, [messages, displayNameMap]);
   
-  // When initialTab prop changes (e.g. clicking Clawb model), switch to that tab
-  useEffect(() => {
-    if (isOpen && initialTab === 'clawb') {
-      setCurrentRoom('clawb');
-    }
-  }, [initialTab, isOpen]);
-
   // Auto-switch to game chat when a match starts; fall back to RemiliaNET when it ends
   useEffect(() => {
     if (currentInviteCode && currentRoom === 'remilia') {
@@ -705,7 +565,7 @@ export const ChessChat: React.FC<ChessChatProps> = ({
         >
           <div className="chat-title">
             <span className="chat-icon">💬</span>
-            {currentRoom === 'remilia' ? 'RemiliaNET' : currentRoom === 'clawb' ? 'Clawb' : 'Game Chat'}
+            {currentRoom === 'remilia' ? 'RemiliaNET' : 'Game Chat'}
           </div>
           <div className="chat-controls">
             <button className="chat-btn minimize-btn" onClick={onMinimize}>_</button>
@@ -729,18 +589,6 @@ export const ChessChat: React.FC<ChessChatProps> = ({
           title="RemiliaNET global chat — live, read-only"
         >
           RemiliaNET
-        </button>
-        <button
-          className={`chat-tab ${currentRoom === 'clawb' ? 'active' : ''}`}
-          onClick={switchToClawb}
-        >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-            Clawb
-            <span
-              className={`clawb-tab-status-dot ${clawbStatus?.online ? 'online' : 'offline'}`}
-              title={clawbStatus?.online ? (clawbStatus.current_activity || 'online') : 'offline'}
-            />
-          </span>
         </button>
       </div>
       
@@ -872,89 +720,6 @@ export const ChessChat: React.FC<ChessChatProps> = ({
         </>
       )}
 
-      {/* Messages Area — Clawb */}
-      {currentRoom === 'clawb' && (
-        <>
-          <div className="chat-messages clawb-messages">
-            {clawbDisplayMessages.length === 0 && (
-              <div className="clawb-chat-welcome-inline">
-                <div style={{ fontSize: '28px', marginBottom: '8px' }}>🦞</div>
-                <div>the sea remembers. ask me anything about lawb.xyz, chess, minting, or just say hi.</div>
-              </div>
-            )}
-
-            {clawbDisplayMessages.map((msg) => {
-              const visitorPfp = !msg.isClawb && msg.authorAddress
-                ? (profilePictureMap[msg.authorAddress] || '/images/sticker4.png')
-                : '';
-              return (
-              <div
-                key={msg.id}
-                className={`chat-message clawb-msg ${msg.isClawb ? 'clawb-author' : 'visitor-author'}`}
-              >
-                <div className="message-header">
-                  {!msg.isClawb && !isMobile && (
-                    <img
-                      src={visitorPfp}
-                      alt=""
-                      onError={(e) => { e.currentTarget.src = '/images/sticker4.png'; }}
-                      style={{
-                        width: '20px', height: '20px', borderRadius: '50%',
-                        objectFit: 'cover', marginRight: '4px', flexShrink: 0,
-                        border: '1px solid rgba(255,255,255,0.15)',
-                        boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
-                      }}
-                    />
-                  )}
-                  <span className="message-author" style={msg.isClawb ? { color: '#48bb78' } : undefined}>
-                    {msg.isClawb ? '🦞 Clawb' : msg.author}
-                  </span>
-                  {msg.timestamp > 0 && (
-                    <span className="message-time">
-                      {new Date(msg.timestamp).toLocaleTimeString()}
-                    </span>
-                  )}
-                </div>
-                <div className="message-content" style={msg.isClawb ? {
-                  fontFamily: '"Orbitron", "Share Tech Mono", "Liberation Mono", monospace',
-                  fontSize: '11px',
-                  paddingLeft: '0',
-                } : { paddingLeft: '0' }}>
-                  {msg.message}
-                </div>
-              </div>
-              );
-            })}
-
-            <div ref={messagesEndRef} />
-          </div>
-
-          {/* Input Area — Clawb */}
-          <div className="chat-input-area">
-            <input
-              type="text"
-              value={clawbInput}
-              onChange={(e) => setClawbInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  void sendClawbMsg();
-                }
-              }}
-              placeholder={clawbStatus?.online ? 'ask clawb something...' : 'clawb is offline — leave a message'}
-              disabled={clawbSending}
-              className="chat-input"
-            />
-            <button
-              onClick={() => void sendClawbMsg()}
-              disabled={!clawbInput.trim() || clawbSending}
-              className="chat-send-btn"
-            >
-              {clawbSending ? '...' : 'Send'}
-            </button>
-          </div>
-        </>
-      )}
       
       {/* Resize Handle */}
       {isResizable && !isBaseMiniApp && (
