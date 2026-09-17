@@ -6,7 +6,7 @@ import { ThemeToggle } from './components/ThemeToggle';
 import Popup from './components/Popup';
 // Lazy: pulls in the NFTX v4 SDK, only needed once the Pixelawbs popup opens.
 const PixelawbsMintEnded = lazy(() => import('./components/PixelawbsMintEnded'));
-import { IdentitySetupCard, IdentityStrip } from './components/IdentityStrip';
+import { IdentityStrip } from './components/IdentityStrip';
 import { OPEN_PROFILE_EVENT } from './hooks/useIdentity';
 import { createUseStyles } from 'react-jss';
 import { useAppKitSafe } from './hooks/useAppKitSafe';
@@ -386,8 +386,6 @@ function App() {
       </Suspense>
 
       <Desktop onIconClick={handleIconClick} />
-
-      <IdentitySetupCard isMobile={isMobile} />
 
       <LinuxNavBar
         walletButton={walletButton}

@@ -9,7 +9,7 @@ import MobileNFTGallery from './MobileNFTGallery';
 import MobileMintPopup from './MobileMintPopup';
 import MobilePopup98 from './MobilePopup98';
 import PixelawbsMintEnded from '../components/PixelawbsMintEnded';
-import { IdentitySetupCard, IdentityStrip } from '../components/IdentityStrip';
+import { IdentityStrip } from '../components/IdentityStrip';
 import { OPEN_PROFILE_EVENT } from '../hooks/useIdentity';
 import MemeGenerator from '../components/MemeGenerator';
 import AsciiLawbsterMint from '../components/AsciiLawbsterMint';
@@ -539,7 +539,6 @@ const Mobile = () => {
       <header className={classes.header}>
         <h1 className={classes.title}>there is no meme we lawb you</h1>
       </header>
-      <IdentitySetupCard isMobile />
       <div className={classes.iconGrid}>
         {icons.map(icon => (
           <div key={icon.label} className={classes.icon} onClick={() => handleIconClick(icon)}>

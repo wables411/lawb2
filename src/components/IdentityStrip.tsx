@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { useIdentity } from '../hooks/useIdentity';
 import type { IdentityStep, IdentityStepKey } from '../identity';
 import { playIconClickSound } from '../utils/sound';
@@ -202,73 +202,6 @@ export const IdentityStrip: React.FC<IdentityStripProps> = ({ variant = 'compact
         })}
       </ol>
       {errorBlock}
-    </div>
-  );
-};
-
-const CARD_DISMISSED_KEY = 'lawb_identity_card_dismissed';
-const CARD_COMPLETE_KEY = 'lawb_identity_complete';
-
-/**
- * First-visit helper: a small card with the full strip that lives until the three
- * dots are green (then never again) or the visitor closes it (then not this session).
- */
-export const IdentitySetupCard: React.FC<{ isMobile?: boolean }> = ({ isMobile = false }) => {
-  const id = useIdentity();
-  const [hidden, setHidden] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem(CARD_COMPLETE_KEY) === '1' || sessionStorage.getItem(CARD_DISMISSED_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
-
-  useEffect(() => {
-    if (id.complete && id.walletKey) {
-      try {
-        localStorage.setItem(CARD_COMPLETE_KEY, '1');
-      } catch {
-        /* ignore */
-      }
-      setHidden(true);
-    }
-  }, [id.complete, id.walletKey]);
-
-  if (hidden) return null;
-
-  const dismiss = () => {
-    try {
-      sessionStorage.setItem(CARD_DISMISSED_KEY, '1');
-    } catch {
-      /* ignore */
-    }
-    setHidden(true);
-  };
-
-  return (
-    <div
-      style={{
-        position: 'fixed',
-        left: isMobile ? 8 : 12,
-        right: isMobile ? 8 : 'auto',
-        bottom: isMobile ? 64 : 56,
-        width: isMobile ? 'auto' : 340,
-        zIndex: 1500,
-        filter: 'drop-shadow(0 6px 16px rgba(0,0,0,0.25))',
-      }}
-      data-identity-card
-    >
-      <div style={{ position: 'relative' }}>
-        <button
-          type="button"
-          onClick={dismiss}
-          aria-label="Close setup card"
-          style={{ position: 'absolute', top: 6, right: 8, zIndex: 1, background: 'none', border: 'none', cursor: 'pointer', fontSize: 16, color: '#6f6f6a' }}
-        >
-          ×
-        </button>
-        <IdentityStrip variant="full" isMobile={isMobile} title="2 minutes to set up" />
-      </div>
     </div>
   );
 };
