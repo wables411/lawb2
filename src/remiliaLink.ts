@@ -31,6 +31,9 @@ export interface RemiliaLink {
 export const REMILIA_GATE_EVENT = 'lawb:remilia-gate-blocked';
 
 const CACHE_TTL_MS = 60_000;
+/** How long a failed read counts as "no link" before it is tried again. */
+const FAIL_TTL_MS = 20_000;
+const warned = new Set<string>();
 const cache = new Map<string, { at: number; link: RemiliaLink | null }>();
 const inFlight = new Map<string, Promise<RemiliaLink | null>>();
 
@@ -59,7 +62,14 @@ export async function getRemiliaLink(walletKey: string): Promise<RemiliaLink | n
       cache.set(walletKey, { at: Date.now(), link });
       return link;
     } catch (err) {
-      console.warn('[remilia] link read failed:', (err as Error)?.message);
+      // A denied/failed read means "no link" for the UI, and must not be retried by
+      // every strip on every render: cache the null briefly (rules not deployed yet,
+      // offline, etc.). One warning per wallet, not one per component.
+      if (!warned.has(walletKey)) {
+        warned.add(walletKey);
+        console.warn('[remilia] link read failed:', (err as Error)?.message);
+      }
+      cache.set(walletKey, { at: Date.now() - CACHE_TTL_MS + FAIL_TTL_MS, link: null });
       return null;
     } finally {
       inFlight.delete(walletKey);
