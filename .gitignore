@@ -76,6 +76,7 @@ test-*.html
 tests/_reefRunSim.cjs
 tests/_ipfs.cjs
 tests/_nftxApi.cjs
+tests/_identity.cjs
 tests/_holdingsScore.cjs
 # NOTE: reef-validator/_reefRunSim.cjs IS committed — the droplet deploy script
 # curls it from GitHub raw. Rebuild (npm run validator:build) + commit whenever

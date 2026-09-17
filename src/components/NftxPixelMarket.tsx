@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useAccount, useChainId, usePublicClient, useSwitchChain, useWalletClient } from 'wagmi';
+import { useAccount, useBalance, useChainId, usePublicClient, useSwitchChain, useWalletClient } from 'wagmi';
 import { mainnet } from 'wagmi/chains';
 import { formatEther, parseEther } from 'viem';
 import { classifyError, createNftxSdk, isUserRejection, type PlanState } from '@flayerlabs/nftx-v4-sdk';
 import { useAppKitSafe } from '../hooks/useAppKitSafe';
+import { IdentityStrip } from './IdentityStrip';
 import { playIconClickSound } from '../utils/sound';
 import { NFTX_LINKS, NFTX_PIXELAWBS_COLLECTION } from '../config/nftx';
 import {
@@ -143,6 +144,7 @@ export const NftxPixelMarket: React.FC<{ isMobile?: boolean; initialTab?: Tab }>
   const { data: walletClient } = useWalletClient({ chainId: mainnet.id });
   const publicClient = usePublicClient({ chainId: mainnet.id });
   const { open } = useAppKitSafe();
+  const { data: ethBalance } = useBalance({ address, chainId: mainnet.id, query: { enabled: !!address } });
 
   const readSdk = useMemo(() => (publicClient ? createNftxSdk({ publicClient }) : null), [publicClient]);
   const writeSdk = useMemo(
@@ -345,11 +347,8 @@ export const NftxPixelMarket: React.FC<{ isMobile?: boolean; initialTab?: Tab }>
   /** Wallet gate rendered in place of the action button. */
   const gate = (): React.ReactNode => {
     if (!isConnected) {
-      return (
-        <button type="button" style={button} onClick={() => void open({ view: 'Connect' })}>
-          Connect wallet to trade
-        </button>
-      );
+      // Same dot/button as everywhere else on the site.
+      return <IdentityStrip variant="inline" upTo="wallet" isMobile={isMobile} />;
     }
     if (!onMainnet) {
       return (
@@ -400,11 +399,16 @@ export const NftxPixelMarket: React.FC<{ isMobile?: boolean; initialTab?: Tab }>
           <p style={{ ...subtle, marginBottom: 6 }}>Pick pixels from the vault. Paid in ETH, redeemed straight to your wallet.</p>
           <TokenGrid tokens={vault} selected={buyPick} onToggle={(id) => setBuyPick((s) => toggle(s, id, false))} isMobile={isMobile} empty="Vault is empty right now." />
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
-            {gate() ?? (
-              <button type="button" style={button} disabled={busy || buyPick.size === 0 || !buyQuote} onClick={() => void doBuy()}>
-                {busy ? 'Confirm in wallet…' : buyPick.size === 0 ? 'Select a pixel' : `Buy ${buyPick.size} for ${buyQuote ? fmtEth(buyQuote.amountIn) : '…'} ETH`}
-              </button>
-            )}
+            {gate() ??
+              (buyQuote && ethBalance && ethBalance.value < buyQuote.maxSpend ? (
+                <button type="button" style={button} onClick={() => void open({ view: 'OnRampProviders' })} title="Opens a place to buy ETH into this wallet">
+                  You need {fmtEth(buyQuote.maxSpend)} ETH (have {fmtEth(ethBalance.value)}) · get ETH
+                </button>
+              ) : (
+                <button type="button" style={button} disabled={busy || buyPick.size === 0 || !buyQuote} onClick={() => void doBuy()}>
+                  {busy ? 'Confirm in wallet…' : buyPick.size === 0 ? 'Select a pixel' : `Buy ${buyPick.size} for ${buyQuote ? fmtEth(buyQuote.amountIn) : '…'} ETH · confirm in wallet`}
+                </button>
+              ))}
             <span style={subtle}>
               {quoting ? 'quoting…' : buyQuote ? `max ${fmtEth(buyQuote.maxSpend)} ETH${usd(Number(formatEther(buyQuote.maxSpend)))} incl. slippage` : ''}
             </span>

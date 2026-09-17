@@ -235,3 +235,41 @@ window as a **RemiliaNET** tab (`ChessChat.tsx`), refreshing once a minute while
 open. Read-only for now; posting is user-delegated `chat.write` (next step), and
 after that the site's own public chat comes out (owner directive 2026-09-08 —
 in-match game chat stays).
+
+
+## Identity strip (2026-09-17)
+
+Sign-in on lawb.xyz is three steps in one order, shown as three dots everywhere
+identity matters (taskbar, profile popup, market gate, RemiliaNET chat footer,
+first-visit card):
+
+```
+● Wallet  →  ● Signed in  →  ● RemiliaNET
+```
+
+- `src/identity.ts` — pure state machine (`deriveIdentity`) + every failure code
+  mapped to a sentence and the button that fixes it (`describeLinkError`) +
+  redirect-return parsing. Unit-tested in `tests/identity.test.cjs`.
+- `src/hooks/useIdentity.ts` — live inputs (connection, wallet-auth status feed,
+  primary wallet, verified link) and the one action per step. Fires
+  `lawb:identity-changed` after sign-in/link/unlink; `lawb:open-profile` asks the
+  shell to open the profile (used by the "Link wallets" fix button).
+- `src/components/IdentityStrip.tsx` — `compact` (taskbar), `full` (profile /
+  setup card), `inline` (inside another control, disappears when done).
+- `src/firebaseWalletAuth.ts` now publishes a status per wallet
+  (`none | signing | signed | declined | failed`), so the strip can say
+  "finishing sign-in…" vs "tap to sign (free)" vs "retry" instead of one vague error.
+- `src/walletSignIn.ts` — the single signer (EVM via wagmi, Solana via AppKit),
+  shared by the connect-time sync and the strip's retry.
+
+### The four sign-in bugs, and where each is fixed
+
+| Bug | Fix |
+| --- | --- |
+| Linked **secondary** wallet → misleading "sign the wallet login message" | Step 3 is offered only from the primary; on a secondary it reads "Use main wallet 0x…" and opens the account switcher (`deriveIdentity`, `isPrimary`). `linkRemiliaAccount` is never called for a non-primary. |
+| Click **before the login signature lands** | Step 3 is `locked` until the wallet-auth status is `signed`; `signing` shows "finishing sign-in…" with no button. |
+| **Safari/iOS popup block** (async work before `window.open`) | `linkRemiliaAccount` opens the window synchronously as its first statement, does the async work, then navigates the popup. If the browser still blocks it, it falls back to redirect mode instead of erroring. |
+| **Installed PWA** — popup has no `window.opener`, callback can't post back | Redirect transport: standalone display (or a blocked popup) navigates the page to RemiliaNET; `/remilia-callback.html` stores the code in `localStorage` and returns to `/?remilia=return`; `completeRemiliaRedirect()` finishes the exchange on boot (state-checked, 15-min freshness, one-shot). |
+
+After a successful link the wallet-connect bonus is re-claimed (it may have been
+refused by the points gate while unlinked) and every strip refreshes.

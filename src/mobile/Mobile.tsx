@@ -9,6 +9,8 @@ import MobileNFTGallery from './MobileNFTGallery';
 import MobileMintPopup from './MobileMintPopup';
 import MobilePopup98 from './MobilePopup98';
 import PixelawbsMintEnded from '../components/PixelawbsMintEnded';
+import { IdentitySetupCard, IdentityStrip } from '../components/IdentityStrip';
+import { OPEN_PROFILE_EVENT } from '../hooks/useIdentity';
 import MemeGenerator from '../components/MemeGenerator';
 import AsciiLawbsterMint from '../components/AsciiLawbsterMint';
 import { playIconClickSound } from '../utils/sound';
@@ -319,6 +321,13 @@ const Mobile = () => {
   // The Pixelawbs mint promo no longer auto-opens (mint ended 2026-08-27); the
   // Pixelawbs icon opens the NFTX market popup on demand.
 
+  // "Link wallets" buttons on the identity strip land here: open the profile.
+  useEffect(() => {
+    const onOpenProfile = () => setShowProfilePopup(true);
+    window.addEventListener(OPEN_PROFILE_EVENT, onOpenProfile);
+    return () => window.removeEventListener(OPEN_PROFILE_EVENT, onOpenProfile);
+  }, []);
+
 
   if (activeView === 'gallery') {
     return <MobileNFTGallery onBack={() => setActiveView('main')} walletAddress={address || undefined} />;
@@ -530,6 +539,7 @@ const Mobile = () => {
       <header className={classes.header}>
         <h1 className={classes.title}>there is no meme we lawb you</h1>
       </header>
+      <IdentitySetupCard isMobile />
       <div className={classes.iconGrid}>
         {icons.map(icon => (
           <div key={icon.label} className={classes.icon} onClick={() => handleIconClick(icon)}>
@@ -821,6 +831,7 @@ const Mobile = () => {
         />
       </MobilePopup98>
       <MobilePopup98 isOpen={showProfilePopup} onClose={() => setShowProfilePopup(false)} title="Lawb Profile">
+        <IdentityStrip variant="full" isMobile />
         <Suspense fallback={<div style={{ padding: 12 }}>Loading…</div>}>
           <PlayerProfile isMobile />
         </Suspense>

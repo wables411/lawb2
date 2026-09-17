@@ -3,6 +3,7 @@ import { createUseStyles } from 'react-jss';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { ThemeToggle } from './ThemeToggle';
 import { useConnectionDisplay } from '../hooks/useConnectionDisplay';
+import { IdentityStrip } from './IdentityStrip';
 
 // Lazy: the chat (and its Firebase listeners) must cost nothing until the user
 // actually opens it — see the hosting-cost guardrail. Same pattern as
@@ -333,6 +334,10 @@ const LinuxNavBar: React.FC<LinuxNavBarProps> = ({
                 {connectionStatus.connected ? 'Connected' : 'Disconnected'}
               </span>
             )}
+            {/* ● wallet → ● signed in → ● RemiliaNET, with the next step as a button.
+                Desktop only: the 375px taskbar has no room beside the wallet pill, and
+                mobile gets the same strip on the setup card and the profile popup. */}
+            {!isMobile && <IdentityStrip variant="compact" />}
           </div>
           <div className={classes.clock}>
             {formatTime(currentTime)}

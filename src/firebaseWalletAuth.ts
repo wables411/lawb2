@@ -33,6 +33,86 @@ export function buildWalletLoginMessage(pathKey: string): string {
 
 const inFlight = new Map<string, Promise<boolean>>();
 
+// ---------------------------------------------------------------- status feed
+// The identity strip needs to know *why* a wallet is not signed in (prompt still
+// open vs. user declined vs. exchange failed), not just whether it is. Every
+// transition in ensureWalletDbAuth publishes here; a persisted session found on
+// boot publishes 'signed' via onAuthStateChanged.
+export type WalletAuthStatus = 'unknown' | 'none' | 'signing' | 'signed' | 'declined' | 'failed';
+
+const statusByKey = new Map<string, WalletAuthStatus>();
+const statusListeners = new Set<() => void>();
+const watchedApps = new Set<string>();
+
+function publishStatus(pathKey: string, status: WalletAuthStatus): void {
+  if (statusByKey.get(pathKey) === status) return;
+  statusByKey.set(pathKey, status);
+  for (const l of statusListeners) l();
+}
+
+export function getWalletAuthStatus(pathKey: string | null | undefined): WalletAuthStatus {
+  return pathKey ? (statusByKey.get(pathKey) ?? 'unknown') : 'unknown';
+}
+
+export function subscribeWalletAuth(listener: () => void): () => void {
+  statusListeners.add(listener);
+  return () => {
+    statusListeners.delete(listener);
+  };
+}
+
+/** Wallet-rejected-the-signature vs. everything else (network, exchange, missing signer). */
+function isUserDeclined(err: unknown): boolean {
+  const e = err as { name?: string; code?: number | string; message?: string; cause?: { code?: number } };
+  if (!e) return false;
+  if (e.code === 4001 || e.cause?.code === 4001) return true;
+  if (/UserRejected|UserDenied/i.test(String(e.name ?? ''))) return true;
+  return /reject|denied|declin|cancel/i.test(String(e.message ?? ''));
+}
+
+/**
+ * Resolve the current status for a wallet key without prompting: 'signed' when a
+ * (possibly persisted) Firebase session matches, otherwise 'none'. Also attaches a
+ * one-time auth-state watcher per app instance so a session restored later flips
+ * the status on its own.
+ */
+export async function primeWalletAuthStatus(pathKey: string): Promise<WalletAuthStatus> {
+  if (!database) {
+    publishStatus(pathKey, 'failed');
+    return 'failed';
+  }
+  try {
+    const { getAuth, onAuthStateChanged } = await import('firebase/auth');
+    const app = getFirebaseAppForKey(pathKey);
+    const auth = getAuth(app);
+    if (!watchedApps.has(app.name)) {
+      watchedApps.add(app.name);
+      onAuthStateChanged(auth, (user) => {
+        if (user?.uid) {
+          publishStatus(user.uid, 'signed');
+        }
+      });
+    }
+    // Firebase restores a persisted session asynchronously; give it a beat before
+    // declaring 'none' so the strip doesn't flash "sign in" at returning users.
+    for (let i = 0; i < 6; i++) {
+      if (auth.currentUser?.uid === pathKey) {
+        publishStatus(pathKey, 'signed');
+        return 'signed';
+      }
+      const inflight = inFlight.has(pathKey);
+      if (inflight) return getWalletAuthStatus(pathKey);
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    const current = getWalletAuthStatus(pathKey);
+    if (current === 'unknown') publishStatus(pathKey, 'none');
+    return getWalletAuthStatus(pathKey);
+  } catch {
+    publishStatus(pathKey, 'failed');
+    return 'failed';
+  }
+}
+
 /** True if this wallet key already has a live Firebase auth session. */
 export async function isWalletDbAuthed(pathKey: string): Promise<boolean> {
   if (!database) return false;
@@ -77,8 +157,12 @@ export async function ensureWalletDbAuth(
     try {
       const { getAuth, signInWithCustomToken } = await import('firebase/auth');
       const auth = getAuth(getFirebaseAppForKey(pathKey));
-      if (auth.currentUser?.uid === pathKey) return true;
+      if (auth.currentUser?.uid === pathKey) {
+        publishStatus(pathKey, 'signed');
+        return true;
+      }
 
+      publishStatus(pathKey, 'signing');
       const message = buildWalletLoginMessage(pathKey);
       const signature = await signMessage(message);
 
@@ -90,15 +174,18 @@ export async function ensureWalletDbAuth(
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         console.warn('[walletAuth] token exchange failed:', res.status, err?.error);
+        publishStatus(pathKey, 'failed');
         return false;
       }
       const { token } = await res.json();
       await signInWithCustomToken(auth, token);
       dlog('[walletAuth] signed in for', pathKey.slice(0, 8) + '…');
+      publishStatus(pathKey, 'signed');
       return true;
     } catch (err) {
       // User declined the signature or network hiccup — writes stay read-only.
       console.warn('[walletAuth] sign-in skipped:', (err as Error)?.message);
+      publishStatus(pathKey, isUserDeclined(err) ? 'declined' : 'failed');
       return false;
     } finally {
       inFlight.delete(pathKey);

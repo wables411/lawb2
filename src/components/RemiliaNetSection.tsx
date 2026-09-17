@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { REMILIA_LEADERBOARD_GATE, REMILIA_LOGIN_ENABLED, REMILIA_ORIGIN } from '../config/remiliaNet';
-import { linkRemiliaAccount, RemiliaLinkError, unlinkRemiliaAccount } from '../remiliaAuth';
+import { REMILIA_ORIGIN } from '../config/remiliaNet';
+import { unlinkRemiliaAccount } from '../remiliaAuth';
+import { emitIdentityChanged, IDENTITY_CHANGED_EVENT } from '../hooks/useIdentity';
 import { getRemiliaLink, type RemiliaLink } from '../remiliaLink';
 import { fetchRemiliaPublicProfile, type RemiliaPublicProfile } from '../remiliaNet';
 import {
@@ -33,6 +34,7 @@ const RemiliaNetSection: React.FC<{
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [refreshTick, setRefreshTick] = useState(0);
 
   const previewHandle =
     typeof window !== 'undefined'
@@ -54,27 +56,13 @@ const RemiliaNetSection: React.FC<{
         setPublicProfile(null);
       }
     })();
+    const onChange = () => setRefreshTick((t) => t + 1);
+    window.addEventListener(IDENTITY_CHANGED_EVENT, onChange);
     return () => {
       cancelled = true;
+      window.removeEventListener(IDENTITY_CHANGED_EVENT, onChange);
     };
-  }, [walletKey, previewHandle]);
-
-  const onLink = useCallback(async () => {
-    if (!walletKey) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const created = await linkRemiliaAccount(walletKey);
-      setLink(created);
-      setPublicProfile(await fetchRemiliaPublicProfile(created.handle));
-    } catch (err) {
-      const e = err as RemiliaLinkError;
-      // Closing the popup is a decision, not a failure — say nothing.
-      if (e?.code !== 'popup_closed') setError(e?.message || 'Linking failed.');
-    } finally {
-      setBusy(false);
-    }
-  }, [walletKey]);
+  }, [walletKey, previewHandle, refreshTick]);
 
   const onUnlink = useCallback(async () => {
     if (!walletKey) return;
@@ -84,6 +72,7 @@ const RemiliaNetSection: React.FC<{
       await unlinkRemiliaAccount(walletKey);
       setLink(null);
       setPublicProfile(null);
+      emitIdentityChanged({ kind: 'unlinked' });
     } catch (err) {
       setError((err as Error)?.message || 'Could not unlink.');
     } finally {
@@ -95,9 +84,9 @@ const RemiliaNetSection: React.FC<{
   // Say nothing until the link lookup lands, or the sign-in button flashes on
   // profiles that turn out to be linked (and on other people's profiles).
   if (!loaded && !previewHandle) return null;
-  // Nothing to show a visitor on an unlinked profile, and nothing to offer if
-  // login is not configured yet.
-  if (!link && !previewHandle && (!isOwnProfile || !REMILIA_LOGIN_ENABLED)) return null;
+  // Unlinked: nothing here — the identity strip at the top of the profile is the
+  // single place that offers "Sign in with RemiliaNET" (one path, no duplicates).
+  if (!link && !previewHandle) return null;
 
   const sectionStyle = linuxNotesSectionStyle(isMobile);
   const buttonStyle = linuxNotesButtonStyle(isMobile);
@@ -212,29 +201,7 @@ const RemiliaNetSection: React.FC<{
             )}
           </div>
         </div>
-      ) : (
-        <>
-          <div style={{ ...linuxNotesSubtleTextStyle(isMobile), marginBottom: '8px' }}>
-            {REMILIA_LEADERBOARD_GATE
-              ? 'Link your RemiliaNET account to earn leaderboard points.'
-              : 'Link your RemiliaNET account to show your handle and pfp across lawb.xyz.'}
-          </div>
-          <button
-            onClick={() => void onLink()}
-            disabled={busy}
-            style={{
-              ...buttonStyle,
-              background: '#2f6f5b',
-              color: '#fff',
-              cursor: busy ? 'default' : 'pointer',
-              fontSize: isMobile ? '11px' : '12px',
-              opacity: busy ? 0.5 : 1,
-            }}
-          >
-            {busy ? 'Signing in…' : 'Sign in with RemiliaNET'}
-          </button>
-        </>
-      )}
+      ) : null}
 
       {error && (
         <div style={{ marginTop: '6px', color: '#c0392b', fontSize: isMobile ? '10px' : '11px' }}>

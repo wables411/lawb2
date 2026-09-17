@@ -34,13 +34,29 @@
         };
 
         if (window.opener) {
-          // Same-origin opener only — the code must never leave lawb.xyz.
+          // Popup transport. Same-origin opener only — the code must never leave lawb.xyz.
           window.opener.postMessage(payload, window.location.origin);
           window.close();
           document.getElementById('msg').textContent = 'you can close this window.';
         } else {
-          document.getElementById('msg').textContent =
-            payload.error || 'open this from lawb.xyz to link your account.';
+          // Redirect transport (installed PWA / popup blocked): the app started the
+          // sign-in by navigating here-and-back. Leave the code for it and go home;
+          // src/remiliaAuth.ts completeRemiliaRedirect() picks it up on boot.
+          var stored = false;
+          try {
+            if (localStorage.getItem('lawb_remilia_pending')) {
+              localStorage.setItem('lawb_remilia_return', JSON.stringify(payload));
+              stored = true;
+            }
+          } catch (e) {
+            /* storage unavailable — fall through to the message below */
+          }
+          if (stored) {
+            window.location.replace('/?remilia=return');
+          } else {
+            document.getElementById('msg').textContent =
+              payload.error || 'open this from lawb.xyz to link your account.';
+          }
         }
       })();
     </script>

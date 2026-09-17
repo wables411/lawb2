@@ -6,6 +6,8 @@ import { ThemeToggle } from './components/ThemeToggle';
 import Popup from './components/Popup';
 // Lazy: pulls in the NFTX v4 SDK, only needed once the Pixelawbs popup opens.
 const PixelawbsMintEnded = lazy(() => import('./components/PixelawbsMintEnded'));
+import { IdentitySetupCard, IdentityStrip } from './components/IdentityStrip';
+import { OPEN_PROFILE_EVENT } from './hooks/useIdentity';
 import { createUseStyles } from 'react-jss';
 import { useAppKitSafe } from './hooks/useAppKitSafe';
 import { useConnectionDisplay } from './hooks/useConnectionDisplay';
@@ -67,6 +69,20 @@ function App() {
       setLawbTab(tokensTab);
       setActivePopup('lawb-popup');
     }
+  }, []);
+
+  // "Link wallets" buttons on the identity strip land here: open the profile.
+  useEffect(() => {
+    const onOpenProfile = () => {
+      setMinimizedPopups((prev) => {
+        const next = new Set(prev);
+        next.delete('profile-popup');
+        return next;
+      });
+      setActivePopup('profile-popup');
+    };
+    window.addEventListener(OPEN_PROFILE_EVENT, onOpenProfile);
+    return () => window.removeEventListener(OPEN_PROFILE_EVENT, onOpenProfile);
   }, []);
   
   const [showWalletMenu, setShowWalletMenu] = useState(false);
@@ -366,6 +382,8 @@ function App() {
 
       <Desktop onIconClick={handleIconClick} />
 
+      <IdentitySetupCard isMobile={isMobile} />
+
       <LinuxNavBar
         walletButton={walletButton}
         connectionStatus={{
@@ -621,6 +639,10 @@ function App() {
         title="Lawb Profile"
         initialSize={{ width: isMobile ? 'calc(100vw - 24px)' : 520, height: isMobile ? '85vh' : 620 }}
       >
+        {/* The three dots first — visible even while the profile itself is still loading. */}
+        <div style={{ padding: '12px 12px 0' }}>
+          <IdentityStrip variant="full" isMobile={isMobile} />
+        </div>
         <Suspense fallback={<div style={{ padding: 16 }}>Loading profile…</div>}>
           <PlayerProfile isMobile={isMobile} />
         </Suspense>

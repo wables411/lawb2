@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { REMICHAT_URL, REMILIA_ORIGIN } from '../config/remiliaNet';
+import { useIdentity } from '../hooks/useIdentity';
+import { IdentityStrip } from './IdentityStrip';
 
 /**
  * RemiliaNET global chat, read-only. Renders the droplet-published mirror
@@ -40,6 +42,7 @@ const RemichatFeed: React.FC<{ isMobile?: boolean }> = ({ isMobile = false }) =>
   const [messages, setMessages] = useState<RemichatMessage[] | null>(null);
   const [error, setError] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const id = useIdentity();
 
   useEffect(() => {
     let cancelled = false;
@@ -110,11 +113,20 @@ const RemichatFeed: React.FC<{ isMobile?: boolean }> = ({ isMobile = false }) =>
         ))}
         <div ref={bottomRef} />
       </div>
-      <div className="chat-input-area" style={{ padding: '8px 10px', fontSize: isMobile ? 12 : 11, color: '#555' }}>
-        Live from RemiliaNET global chat · read-only here ·{' '}
-        <a href={`${REMILIA_ORIGIN}/`} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline' }}>
-          post on remilia.net
-        </a>
+      <div className="chat-input-area" style={{ padding: '8px 10px', fontSize: isMobile ? 12 : 11, color: '#333', flexWrap: 'wrap' }}>
+        {id.complete && id.link ? (
+          <span>
+            You&apos;re <strong>@{id.link.handle}</strong> · posting from here is coming ·{' '}
+            <a href={`${REMILIA_ORIGIN}/`} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline' }}>
+              post on remilia.net
+            </a>
+          </span>
+        ) : (
+          <>
+            <span style={{ flex: '1 1 140px' }}>Live from RemiliaNET · read-only here</span>
+            <IdentityStrip variant="inline" upTo="remilia" isMobile={isMobile} />
+          </>
+        )}
       </div>
     </>
   );

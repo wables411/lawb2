@@ -1,15 +1,23 @@
 /**
  * "Sign in with RemiliaNET" (client side).
  *
- * Authorization Code + PKCE in a popup. The popup lands on the static
- * /remilia-callback.html, which posts the code back here; the code, the PKCE
- * verifier and a Firebase ID token proving the wallet session then go to
- * /.netlify/functions/remilia-auth, which does the token exchange, reads
- * /api/v1/me and writes the verified link with the admin SDK.
+ * Authorization Code + PKCE. Two transports, picked automatically:
  *
- * Why the exchange is server-side even though the client is public: the link
- * has to be written to an admin-only node (see remiliaLink.ts), the function
- * needs the RemiliaNET identity to do that, and this way no RemiliaNET token
+ *  - popup (default): the popup lands on the static /remilia-callback.html, which
+ *    posts the code back to this window.
+ *  - redirect: used when a popup cannot work — installed PWA (no window.opener
+ *    in the popup) or the browser blocked it. The page itself goes to RemiliaNET;
+ *    the callback page stores the code in localStorage and sends the user back to
+ *    /, where completeRemiliaRedirect() finishes the exchange on boot.
+ *
+ * The popup is opened *synchronously* at the top of linkRemiliaAccount, before
+ * any await, so it stays inside the click gesture (Safari/iOS block anything
+ * opened after an async hop). Everything async happens after, then the popup is
+ * navigated.
+ *
+ * The code, the PKCE verifier and a Firebase ID token proving the wallet session
+ * go to /.netlify/functions/remilia-auth, which does the token exchange, reads
+ * /api/v1/me and writes the verified link with the admin SDK. No RemiliaNET token
  * ever lands in browser storage.
  */
 import {
@@ -19,9 +27,17 @@ import {
   remiliaCallbackUrl,
 } from './config/remiliaNet';
 import { getFirebaseAppForKey } from './firebaseApp';
+import { waitForWalletDbAuth } from './firebaseWalletAuth';
+import {
+  REMILIA_PENDING_KEY,
+  REMILIA_RETURN_KEY,
+  resolveRedirectReturn,
+  type RemiliaPending,
+} from './identity';
 import { invalidateRemiliaLink, type RemiliaLink } from './remiliaLink';
 
 const POPUP_TIMEOUT_MS = 3 * 60 * 1000;
+const POPUP_FEATURES = 'width=520,height=720,noopener=no';
 
 function randomUrlSafe(bytes = 32): string {
   const buf = new Uint8Array(bytes);
@@ -58,6 +74,16 @@ export class RemiliaLinkError extends Error {
     super(message);
     this.code = code;
   }
+}
+
+/** Installed-to-home-screen / standalone display: popups lose their opener there. */
+export function isStandaloneDisplay(): boolean {
+  if (typeof window === 'undefined') return false;
+  const nav = window.navigator as Navigator & { standalone?: boolean };
+  return (
+    nav.standalone === true ||
+    (typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches)
+  );
 }
 
 /** Wait for the callback page's postMessage, keeping an eye on a popup the user may just close. */
@@ -110,25 +136,72 @@ function awaitAuthorizationCode(popup: Window, state: string): Promise<string> {
   });
 }
 
+async function exchangeCode(
+  code: string,
+  verifier: string,
+  redirectUri: string,
+  idToken: string,
+  walletKey: string,
+): Promise<RemiliaLink> {
+  const res = await fetch('/.netlify/functions/remilia-auth', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'link',
+      code,
+      code_verifier: verifier,
+      redirect_uri: redirectUri,
+      firebase_id_token: idToken,
+    }),
+  });
+  const body = (await res.json().catch(() => ({}))) as { link?: RemiliaLink; error?: string };
+  if (!res.ok || !body.link) {
+    throw new RemiliaLinkError(body.error || 'link_failed', linkErrorMessage(body.error, res.status));
+  }
+  invalidateRemiliaLink(walletKey);
+  return body.link;
+}
+
+export type LinkMode = 'auto' | 'popup' | 'redirect';
+
 /**
  * Run the full link flow for a normalized wallet key. Resolves with the stored
- * link. Throws {@link RemiliaLinkError} with a code the UI can show verbatim.
+ * link. Throws {@link RemiliaLinkError} with a code the UI maps to a button
+ * (identity.describeLinkError).
  *
- * Must be called from a user gesture — browsers block popups otherwise.
+ * Call it synchronously from the click handler (no await before it) so the popup
+ * opens inside the gesture. In redirect mode the returned promise never settles —
+ * the page navigates away and completeRemiliaRedirect() finishes on return.
  */
-export async function linkRemiliaAccount(walletKey: string): Promise<RemiliaLink> {
+export async function linkRemiliaAccount(walletKey: string, mode: LinkMode = 'auto'): Promise<RemiliaLink> {
   if (!REMILIA_CLIENT_ID) {
     throw new RemiliaLinkError('not_configured', 'RemiliaNET login is not configured yet.');
   }
 
-  const idToken = await getWalletIdToken(walletKey);
-  if (!idToken) {
-    throw new RemiliaLinkError(
-      'wallet_not_authed',
-      'Sign the wallet login message first, then link RemiliaNET.',
-    );
+  // 1. Open the window NOW, before any await, or Safari/iOS will block it.
+  let popup: Window | null = null;
+  let useRedirect = mode === 'redirect' || (mode === 'auto' && isStandaloneDisplay());
+  if (!useRedirect) {
+    popup = window.open('', 'remilia-login', POPUP_FEATURES);
+    if (!popup) useRedirect = true; // blocked → fall back to the redirect transport
   }
 
+  const closePopup = () => {
+    try {
+      popup?.close();
+    } catch {
+      /* ignore */
+    }
+  };
+
+  // 2. Proof of wallet ownership.
+  const idToken = await getWalletIdToken(walletKey);
+  if (!idToken) {
+    closePopup();
+    throw new RemiliaLinkError('wallet_not_authed', 'Sign in with your wallet first.');
+  }
+
+  // 3. PKCE + authorize URL.
   const verifier = randomUrlSafe();
   const state = randomUrlSafe(16);
   const redirectUri = remiliaCallbackUrl();
@@ -142,32 +215,63 @@ export async function linkRemiliaAccount(walletKey: string): Promise<RemiliaLink
     code_challenge_method: 'S256',
   }).toString()}`;
 
-  const popup = window.open(authorizeUrl, 'remilia-login', 'width=520,height=720,noopener=no');
-  if (!popup) {
-    throw new RemiliaLinkError('popup_blocked', 'Allow popups for lawb.xyz to sign in.');
+  if (useRedirect) {
+    const pending: RemiliaPending = { verifier, state, walletKey, redirectUri, at: Date.now() };
+    try {
+      localStorage.setItem(REMILIA_PENDING_KEY, JSON.stringify(pending));
+      localStorage.removeItem(REMILIA_RETURN_KEY);
+    } catch {
+      throw new RemiliaLinkError('popup_blocked', 'Allow popups for lawb.xyz to sign in.');
+    }
+    window.location.assign(authorizeUrl);
+    return new Promise<RemiliaLink>(() => undefined); // navigating away
   }
 
-  const code = await awaitAuthorizationCode(popup, state);
-
-  const res = await fetch('/.netlify/functions/remilia-auth', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      action: 'link',
-      code,
-      code_verifier: verifier,
-      redirect_uri: redirectUri,
-      firebase_id_token: idToken,
-    }),
-  });
-
-  const body = (await res.json().catch(() => ({}))) as { link?: RemiliaLink; error?: string };
-  if (!res.ok || !body.link) {
-    throw new RemiliaLinkError(body.error || 'link_failed', linkErrorMessage(body.error, res.status));
+  // 4. Popup transport.
+  try {
+    popup!.location.replace(authorizeUrl);
+  } catch {
+    // Cross-origin navigation of an about:blank window can throw in odd embeds — fall back.
+    closePopup();
+    return linkRemiliaAccount(walletKey, 'redirect');
   }
+  const code = await awaitAuthorizationCode(popup!, state);
+  return exchangeCode(code, verifier, redirectUri, idToken, walletKey);
+}
 
-  invalidateRemiliaLink(walletKey);
-  return body.link;
+/**
+ * Finish a redirect-mode sign-in after the page comes back. Resolves null when
+ * there is nothing pending; throws RemiliaLinkError when the round trip failed.
+ * One-shot: the stored state is cleared whatever the outcome.
+ */
+export async function completeRemiliaRedirect(): Promise<RemiliaLink | null> {
+  let pendingRaw: string | null = null;
+  let returnRaw: string | null = null;
+  try {
+    pendingRaw = localStorage.getItem(REMILIA_PENDING_KEY);
+    returnRaw = localStorage.getItem(REMILIA_RETURN_KEY);
+  } catch {
+    return null;
+  }
+  const r = resolveRedirectReturn(pendingRaw, returnRaw);
+  if (r.kind === 'none') return null;
+  try {
+    localStorage.removeItem(REMILIA_PENDING_KEY);
+    localStorage.removeItem(REMILIA_RETURN_KEY);
+  } catch {
+    /* ignore */
+  }
+  if (r.kind === 'stale') return null;
+  if (r.kind === 'error') throw new RemiliaLinkError(r.code, `RemiliaNET declined the request (${r.code}).`);
+
+  // The wallet's Firebase session persists across the navigation, but restores
+  // asynchronously — give it a moment before asking for the ID token.
+  await waitForWalletDbAuth(r.pending.walletKey, 8000);
+  const idToken = await getWalletIdToken(r.pending.walletKey);
+  if (!idToken) {
+    throw new RemiliaLinkError('wallet_not_authed', 'Sign in with your wallet first.');
+  }
+  return exchangeCode(r.code, r.pending.verifier, r.pending.redirectUri, idToken, r.pending.walletKey);
 }
 
 /** Remove this wallet's verified link (and free the handle for another wallet). */
