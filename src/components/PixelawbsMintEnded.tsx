@@ -17,8 +17,8 @@ const PixelawbsMintEnded: React.FC<{ isMobile?: boolean; showMarket?: boolean }>
     </p>
     <p style={{ marginBottom: 10, fontSize: isMobile ? 13 : 12 }}>
       The public mint closed on {PIXELAWBS_MINT_ENDED_AT}. Pixelawbsters now trade on an NFTX v4 floor
-      market: buy a pixel from the vault with ETH, sell one instantly at floor, or hold PXLAWB — the
-      floor token that redeems 1:1 for a pixel.{' '}
+      market: buy a pixelawb from the vault with ETH, sell one instantly at floor, or hold PXLAWB — the
+      floor token that redeems 1:1 for a pixelawb.{' '}
       <a href={NFTX_LINKS.collection} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline' }}>
         nftx.io
       </a>

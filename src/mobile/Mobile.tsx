@@ -195,6 +195,7 @@ const SOL_NFTS = [
 const REMILIA_LINKS = [
   { id: 'miladychan', name: 'Miladychan', image: '/assets/miladychan.png', description: 'Realtime anonymous imageboard.' },
   { id: 'remilia-net', name: 'Remilia.net', image: '/assets/remilia-net-icon.png', description: 'RemiliaNET social network.' },
+  { id: 'remibooru', name: 'Remibooru', image: '/assets/remibooru-icon.png', description: 'Remilia image board.' },
   { id: 'remilia-wiki', name: 'Remilia Wiki', image: '/assets/remilia-wiki-icon.png', description: 'Remilia culture encyclopedia.' },
   { id: 'network-spirits', name: 'Network Spirits', image: '/assets/networkspirits-icon.png', description: 'Spirit98OS portal & directory.' },
   { id: 'radbro', name: 'Radbro', image: '/assets/radbro-icon.png', description: 'Radbro Webring. Playable in Reef Run.' },
@@ -362,6 +363,9 @@ const Mobile = () => {
           break;
         case 'remilia-wiki':
           window.open('https://wiki.remilia.org', '_blank', 'noopener,noreferrer');
+          break;
+        case 'remibooru':
+          window.open('https://remibooru.com', '_blank', 'noopener,noreferrer');
           break;
         case 'network-spirits':
           window.open('https://networkspirits.net', '_blank', 'noopener,noreferrer');

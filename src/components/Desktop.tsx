@@ -44,6 +44,7 @@ const ICONS: DesktopIcon[] = [
   // Remilia folder contents (not shown on desktop)
   { id: 'chat', image: '/assets/miladychan.png', label: 'Miladychan', action: 'popup', popupId: 'miladychan-popup', row: -1, col: -1 },
   { id: 'remilia-net', image: '/assets/remilia-net-icon.png', label: 'Remilia.net', action: 'url', url: 'https://remilia.net', row: -1, col: -1 },
+  { id: 'remibooru', image: '/assets/remibooru-icon.png', label: 'Remibooru', action: 'url', url: 'https://remibooru.com', row: -1, col: -1 },
   { id: 'remilia-wiki', image: '/assets/remilia-wiki-icon.png', label: 'Remilia Wiki', action: 'url', url: 'https://wiki.remilia.org', row: -1, col: -1 },
   { id: 'network-spirits', image: '/assets/networkspirits-icon.png', label: 'Network Spirits', action: 'url', url: 'https://networkspirits.net', row: -1, col: -1 },
   { id: 'radbro', image: '/assets/radbro-icon.png', label: 'Radbro', action: 'url', url: 'https://radbro.xyz', row: -1, col: -1 },
@@ -254,7 +255,7 @@ const Desktop: React.FC<DesktopProps> = ({ onIconClick }) => {
               overflow: 'auto',
               boxSizing: 'border-box',
             }}>
-              {ICONS.filter(icon => ['chat', 'remilia-net', 'remilia-wiki', 'network-spirits', 'radbro', 'nonon', 'vrmilady'].includes(icon.id)).map(icon => (
+              {ICONS.filter(icon => ['chat', 'remilia-net', 'remibooru', 'remilia-wiki', 'network-spirits', 'radbro', 'nonon', 'vrmilady'].includes(icon.id)).map(icon => (
                 <Icon
                   key={icon.id}
                   image={icon.image}

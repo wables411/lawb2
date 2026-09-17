@@ -80,14 +80,14 @@ const NftxSection: React.FC<{
         <div>
           PXLAWB held: <strong>{balance == null ? '—' : balance.toFixed(2)}</strong>
           {balance != null && balance >= 1 && (
-            <span style={subtle}> · redeems {Math.floor(balance)} pixel{Math.floor(balance) === 1 ? '' : 's'}</span>
+            <span style={subtle}> · redeems {Math.floor(balance)} pixelawb{Math.floor(balance) === 1 ? '' : 's'}</span>
           )}
         </div>
         <div>
           LP positions: <strong>{positions.length}</strong>
           {positions.length > 0 && (
             <span style={subtle}>
-              {' '}· {lpPixels} pixel{lpPixels === 1 ? '' : 's'} in pool · {lpValue.toFixed(4)} ETH · fees {lpFees.toFixed(4)} ETH
+              {' '}· {lpPixels} pixelawb{lpPixels === 1 ? '' : 's'} in pool · {lpValue.toFixed(4)} ETH · fees {lpFees.toFixed(4)} ETH
             </span>
           )}
         </div>
@@ -99,14 +99,14 @@ const NftxSection: React.FC<{
           </div>
         ))}
         <p style={{ ...subtle, marginTop: 6 }}>
-          PXLAWB and pooled pixels count toward your Lawb holdings points the same as pixels in your wallet.
+          PXLAWB and pooled pixelawbs count toward your Lawb holdings points the same as pixelawbs in your wallet.
         </p>
       </div>
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
         {isOwnProfile && (
           <button type="button" style={linuxNotesButtonStyle(isMobile)} onClick={() => setShowMarket((v) => !v)}>
-            {showMarket ? 'Hide market' : 'Buy / sell pixels'}
+            {showMarket ? 'Hide market' : 'Buy / sell pixelawbs'}
           </button>
         )}
         <a href={NFTX_LINKS.pools} target="_blank" rel="noopener noreferrer" style={{ ...linuxNotesButtonStyle(isMobile), textDecoration: 'none', display: 'inline-block' }}>

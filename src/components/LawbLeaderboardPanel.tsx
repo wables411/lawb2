@@ -361,7 +361,7 @@ export const LawbLeaderboardPanel: React.FC<{ isMobile?: boolean }> = ({ isMobil
                       title="Pixelawbsters on the NFTX v4 floor market — PXLAWB held and pixels providing liquidity (refreshed with holdings)"
                     >
                       ▣ PXLAWB {entry.nftx.pxlawb.toFixed(entry.nftx.pxlawb >= 10 ? 0 : 1)}
-                      {entry.nftx.lp_pixels >= 1 ? ` · LP ${entry.nftx.lp_pixels} px` : ''}
+                      {entry.nftx.lp_pixels >= 1 ? ` · LP ${entry.nftx.lp_pixels} pixelawbs` : ''}
                     </div>
                   )}
                 </span>

@@ -17,16 +17,9 @@ import {
   type NftxPoolsSnapshot,
   type NftxToken,
 } from '../nftxApi';
-import {
-  linuxNotesButtonStyle,
-  linuxNotesInputStyle,
-  linuxNotesPillStyle,
-  linuxNotesSectionStyle,
-  linuxNotesSubtleTextStyle,
-} from './linuxNotesTheme';
 
 /**
- * Pixelawbsters floor market — buy a vaulted pixel with ETH, sell a pixel for
+ * Pixelawbsters floor market — buy a vaulted pixelawb with ETH, sell a pixelawb for
  * ETH, or swap ETH ⇄ PXLAWB, all against the NFTX v4 canonical pool without
  * leaving lawb.xyz. Quotes and transactions come from @flayerlabs/nftx-v4-sdk
  * (verified against the live Locker/Zap 2026-09-16); market stats come from
@@ -46,7 +39,7 @@ const StatusLine: React.FC<{ state: PlanState | null; error: string | null; isMo
   isMobile,
 }) => {
   if (error) {
-    return <div style={{ color: '#a33', fontSize: isMobile ? 12 : 11, marginTop: 6 }}>{error}</div>;
+    return <p style={{ color: '#800000', marginTop: 8 }}>{error}</p>;
   }
   if (!state) return null;
   const step = state.steps[state.current] ?? state.steps[state.steps.length - 1];
@@ -60,7 +53,7 @@ const StatusLine: React.FC<{ state: PlanState | null; error: string | null; isMo
           : state.status;
   const hash = state.txHash ?? state.steps.find((s) => s.txHash)?.txHash;
   return (
-    <div style={{ fontSize: isMobile ? 12 : 11, marginTop: 6, color: state.status === 'success' ? '#1f6f3f' : '#444' }}>
+    <p style={{ marginTop: 8 }}>
       {label}
       {hash && (
         <>
@@ -70,7 +63,7 @@ const StatusLine: React.FC<{ state: PlanState | null; error: string | null; isMo
           </a>
         </>
       )}
-    </div>
+    </p>
   );
 };
 
@@ -82,15 +75,16 @@ const TokenGrid: React.FC<{
   isMobile: boolean;
   empty: string;
 }> = ({ tokens, selected, onToggle, isMobile, empty }) => {
-  if (tokens.length === 0) return <div style={linuxNotesSubtleTextStyle(isMobile)}>{empty}</div>;
+  if (tokens.length === 0) return <p>{empty}</p>;
   return (
     <div
       style={{
         display: 'grid',
-        gridTemplateColumns: `repeat(auto-fill, minmax(${isMobile ? 64 : 58}px, 1fr))`,
-        gap: 6,
-        maxHeight: 190,
+        gridTemplateColumns: `repeat(auto-fill, minmax(${isMobile ? 72 : 64}px, 1fr))`,
+        gap: 8,
+        maxHeight: 220,
         overflowY: 'auto',
+        padding: 2,
       }}
     >
       {tokens.map((t) => {
@@ -102,21 +96,21 @@ const TokenGrid: React.FC<{
             onClick={() => onToggle(t.tokenId)}
             title={`Pixelawbster #${t.tokenId}`}
             style={{
-              padding: 3,
-              border: on ? '2px solid #d6b04a' : '1px solid #d7d7d2',
-              borderRadius: 8,
-              background: on ? '#fff7dc' : '#fff',
+              padding: 2,
+              border: on ? '2px solid #000080' : '1px solid #808080',
+              background: on ? '#000080' : '#fff',
+              color: on ? '#fff' : '#000',
               cursor: 'pointer',
               textAlign: 'center',
-              fontSize: 10,
-              color: '#1f1f1f',
+              fontSize: 11,
+              fontFamily: 'inherit',
             }}
           >
             <img
               src={t.image || PLACEHOLDER}
               alt={`#${t.tokenId}`}
               loading="lazy"
-              style={{ width: '100%', aspectRatio: '1 / 1', objectFit: 'cover', imageRendering: 'pixelated', borderRadius: 5, display: 'block' }}
+              style={{ width: '100%', aspectRatio: '1 / 1', objectFit: 'cover', imageRendering: 'pixelated', display: 'block' }}
               onError={(e) => {
                 (e.currentTarget as HTMLImageElement).src = PLACEHOLDER;
               }}
@@ -330,24 +324,25 @@ export const NftxPixelMarket: React.FC<{ isMobile?: boolean; initialTab?: Tab }>
     setTab(t);
   };
 
-  const button = linuxNotesButtonStyle(isMobile);
-  const pill: React.CSSProperties = { ...linuxNotesPillStyle(isMobile), fontFamily: '"DejaVu Sans Mono","Liberation Mono",Menlo,monospace' };
-  const subtle = linuxNotesSubtleTextStyle(isMobile);
-  const tabStyle = (t: Tab): React.CSSProperties => ({
-    ...button,
-    background: tab === t ? 'linear-gradient(180deg, #fae8a9 0%, #f5db84 100%)' : '#f7f7f3',
-    border: tab === t ? '1px solid #d6b04a' : '1px solid #d7d7d2',
-    fontWeight: tab === t ? 700 : 500,
-    flex: 1,
-  });
-
-  const cult = pools?.pools.find((p) => !p.canonical && p.pairSymbol === 'CULT');
+  // House style: this lives inside the site's own Win98 popup, so it uses that
+  // popup's inherited font and colours and the same buttons the Mint window uses.
+  const button: React.CSSProperties = {
+    background: '#c0c0c0',
+    border: '2px outset #c0c0c0',
+    padding: isMobile ? '10px 14px' : '6px 12px',
+    cursor: 'pointer',
+    fontFamily: 'inherit',
+    fontSize: isMobile ? 14 : 12,
+    fontWeight: 'bold',
+    color: '#000',
+  };
+  const buttonOff: React.CSSProperties = { ...button, color: '#808080', cursor: 'default' };
+  const tabStyle = (t: Tab): React.CSSProperties => (tab === t ? { ...button, border: '2px inset #c0c0c0', background: '#dfdfdf' } : button);
   const usd = (eth: number) => (pools?.ethUsd ? ` ($${(eth * pools.ethUsd).toFixed(2)})` : '');
 
   /** Wallet gate rendered in place of the action button. */
   const gate = (): React.ReactNode => {
     if (!isConnected) {
-      // Same dot/button as everywhere else on the site.
       return <IdentityStrip variant="inline" upTo="wallet" isMobile={isMobile} />;
     }
     if (!onMainnet) {
@@ -357,118 +352,97 @@ export const NftxPixelMarket: React.FC<{ isMobile?: boolean; initialTab?: Tab }>
         </button>
       );
     }
-    if (!writeSdk) return <span style={subtle}>Wallet client loading…</span>;
+    if (!writeSdk) return <span>Wallet loading…</span>;
     return null;
   };
 
   return (
-    <div style={{ ...linuxNotesSectionStyle(isMobile), fontFamily: '"Cantarell","DejaVu Sans","Liberation Sans",Arial,sans-serif', color: '#1f1f1f' }}>
-      {/* Header stats */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginBottom: 8 }}>
-        <span style={{ fontWeight: 700, fontSize: isMobile ? 14 : 13 }}>
-          <span style={{ color: '#6f6f6a', fontWeight: 500, marginRight: 6 }}>市場</span>Pixelawbsters floor
-        </span>
-        {stats ? (
-          <>
-            <span style={pill}>
-              {fmtEth(stats.floorEth)} ETH{stats.floorUsd != null ? ` · $${stats.floorUsd.toFixed(2)}` : ''}
-            </span>
-            <span style={pill}>{stats.vaultSize} in vault</span>
-            <span style={pill}>{stats.instantSells} sold · {stats.buys} bought</span>
-            {cult && pools?.cultDiscountPct != null && Math.abs(pools.cultDiscountPct) >= 1 && (
-              <a href={NFTX_LINKS.pools} target="_blank" rel="noopener noreferrer" style={{ ...pill, textDecoration: 'none', color: pools.cultDiscountPct > 0 ? '#1f6f3f' : '#6a5a24' }}
-                 title={`PXLAWB/CULT flex pool: ${Math.round(cult.pricePair).toLocaleString()} CULT per pixel`}>
-                CULT pool {pools.cultDiscountPct > 0 ? `${pools.cultDiscountPct.toFixed(0)}% cheaper` : `${Math.abs(pools.cultDiscountPct).toFixed(0)}% dearer`}
-              </a>
-            )}
-          </>
-        ) : (
-          <span style={subtle}>{statsError ? 'NFTX stats unavailable' : 'loading…'}</span>
-        )}
-      </div>
+    <div>
+      <p style={{ marginBottom: 10 }}>
+        {stats
+          ? <>Floor {fmtEth(stats.floorEth)} ETH{stats.floorUsd != null ? ` ($${stats.floorUsd.toFixed(2)})` : ''} · {stats.vaultSize} in vault · {stats.instantSells} sold · {stats.buys} bought</>
+          : statsError ? 'NFTX stats unavailable' : 'Loading market…'}
+      </p>
 
-      {/* Tabs */}
-      <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
-        <button type="button" style={tabStyle('buy')} onClick={() => pick('buy')}>Buy pixel</button>
-        <button type="button" style={tabStyle('sell')} onClick={() => pick('sell')}>Sell pixel</button>
+      <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
+        <button type="button" style={tabStyle('buy')} onClick={() => pick('buy')}>Buy</button>
+        <button type="button" style={tabStyle('sell')} onClick={() => pick('sell')}>Sell</button>
         <button type="button" style={tabStyle('swap')} onClick={() => pick('swap')}>ETH ⇄ PXLAWB</button>
       </div>
 
       {tab === 'buy' && (
         <>
-          <p style={{ ...subtle, marginBottom: 6 }}>Pick pixels from the vault. Paid in ETH, redeemed straight to your wallet.</p>
+          <p style={{ marginBottom: 8 }}>Pick pixelawbs from the vault. Paid in ETH, sent straight to your wallet.</p>
           <TokenGrid tokens={vault} selected={buyPick} onToggle={(id) => setBuyPick((s) => toggle(s, id, false))} isMobile={isMobile} empty="Vault is empty right now." />
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 10 }}>
             {gate() ??
               (buyQuote && ethBalance && ethBalance.value < buyQuote.maxSpend ? (
-                <button type="button" style={button} onClick={() => void open({ view: 'OnRampProviders' })} title="Opens a place to buy ETH into this wallet">
-                  You need {fmtEth(buyQuote.maxSpend)} ETH (have {fmtEth(ethBalance.value)}) · get ETH
+                <button type="button" style={button} onClick={() => void open({ view: 'OnRampProviders' })}>
+                  You need {fmtEth(buyQuote.maxSpend)} ETH (have {fmtEth(ethBalance.value)}) — get ETH
                 </button>
               ) : (
-                <button type="button" style={button} disabled={busy || buyPick.size === 0 || !buyQuote} onClick={() => void doBuy()}>
-                  {busy ? 'Confirm in wallet…' : buyPick.size === 0 ? 'Select a pixel' : `Buy ${buyPick.size} for ${buyQuote ? fmtEth(buyQuote.amountIn) : '…'} ETH · confirm in wallet`}
+                <button type="button" style={busy || buyPick.size === 0 || !buyQuote ? buttonOff : button} disabled={busy || buyPick.size === 0 || !buyQuote} onClick={() => void doBuy()}>
+                  {busy ? 'Confirm in wallet…' : buyPick.size === 0 ? 'Select a pixelawb' : `Buy ${buyPick.size} for ${buyQuote ? fmtEth(buyQuote.amountIn) : '…'} ETH`}
                 </button>
               ))}
-            <span style={subtle}>
-              {quoting ? 'quoting…' : buyQuote ? `max ${fmtEth(buyQuote.maxSpend)} ETH${usd(Number(formatEther(buyQuote.maxSpend)))} incl. slippage` : ''}
-            </span>
+            <span>{quoting ? 'quoting…' : buyQuote ? `max ${fmtEth(buyQuote.maxSpend)} ETH${usd(Number(formatEther(buyQuote.maxSpend)))} incl. slippage` : ''}</span>
           </div>
         </>
       )}
 
       {tab === 'sell' && (
         <>
-          <p style={{ ...subtle, marginBottom: 6 }}>Your pixels. Instant sale into the pool at the live floor — no listing, no waiting.</p>
+          <p style={{ marginBottom: 8 }}>Your pixelawbs. Instant sale into the pool at the live floor.</p>
           {isConnected ? (
             <TokenGrid tokens={mine} selected={sellPick} onToggle={(id) => setSellPick((s) => toggle(s, id, false))} isMobile={isMobile} empty="No Pixelawbsters in this wallet." />
           ) : (
-            <div style={subtle}>Connect a wallet to see your pixels.</div>
+            <p>Connect a wallet to see your pixelawbs.</p>
           )}
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 10 }}>
             {gate() ?? (
-              <button type="button" style={button} disabled={busy || sellPick.size === 0 || !sellQuote} onClick={() => void doSell()}>
-                {busy ? 'Confirm in wallet…' : sellPick.size === 0 ? 'Select a pixel' : `Sell ${sellPick.size} for ${sellQuote ? fmtEth(sellQuote.amountOut) : '…'} ETH`}
+              <button type="button" style={busy || sellPick.size === 0 || !sellQuote ? buttonOff : button} disabled={busy || sellPick.size === 0 || !sellQuote} onClick={() => void doSell()}>
+                {busy ? 'Confirm in wallet…' : sellPick.size === 0 ? 'Select a pixelawb' : `Sell ${sellPick.size} for ${sellQuote ? fmtEth(sellQuote.amountOut) : '…'} ETH`}
               </button>
             )}
-            <span style={subtle}>{quoting ? 'quoting…' : sellQuote ? `min ${fmtEth(sellQuote.minOut)} ETH${usd(Number(formatEther(sellQuote.minOut)))}` : ''}</span>
+            <span>{quoting ? 'quoting…' : sellQuote ? `min ${fmtEth(sellQuote.minOut)} ETH${usd(Number(formatEther(sellQuote.minOut)))}` : ''}</span>
           </div>
         </>
       )}
 
       {tab === 'swap' && (
         <>
-          <p style={{ ...subtle, marginBottom: 6 }}>PXLAWB is the floor token — 1.0 redeems one pixel. Swap against the canonical pool.</p>
+          <p style={{ marginBottom: 8 }}>PXLAWB is the floor token — 1.0 redeems one pixelawb.</p>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-            <button type="button" style={{ ...button, background: swapSide === 'buy' ? undefined : '#f7f7f3' }} onClick={() => setSwapSide('buy')}>ETH → PXLAWB</button>
-            <button type="button" style={{ ...button, background: swapSide === 'sell' ? undefined : '#f7f7f3' }} onClick={() => setSwapSide('sell')}>PXLAWB → ETH</button>
+            <button type="button" style={swapSide === 'buy' ? { ...button, border: '2px inset #c0c0c0' } : button} onClick={() => setSwapSide('buy')}>ETH → PXLAWB</button>
+            <button type="button" style={swapSide === 'sell' ? { ...button, border: '2px inset #c0c0c0' } : button} onClick={() => setSwapSide('sell')}>PXLAWB → ETH</button>
             <input
               value={swapAmount}
               onChange={(e) => setSwapAmount(e.target.value)}
               inputMode="decimal"
-              style={{ ...linuxNotesInputStyle(isMobile), width: 110 }}
+              style={{ width: 100, padding: '4px 6px', border: '2px inset #c0c0c0', background: '#fff', fontFamily: 'inherit', fontSize: 12 }}
               aria-label={swapSide === 'buy' ? 'ETH amount' : 'PXLAWB amount'}
             />
-            <span style={subtle}>{swapSide === 'buy' ? 'ETH' : 'PXLAWB'}</span>
+            <span>{swapSide === 'buy' ? 'ETH' : 'PXLAWB'}</span>
           </div>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 10 }}>
             {gate() ?? (
-              <button type="button" style={button} disabled={busy || !swapAmountWei || !swapQuote} onClick={() => void doSwap()}>
+              <button type="button" style={busy || !swapAmountWei || !swapQuote ? buttonOff : button} disabled={busy || !swapAmountWei || !swapQuote} onClick={() => void doSwap()}>
                 {busy ? 'Confirm in wallet…' : swapQuote ? `Swap → ${fmtEth(swapQuote.amountOut, swapSide === 'buy' ? 3 : 4)} ${swapSide === 'buy' ? 'PXLAWB' : 'ETH'}` : 'Enter an amount'}
               </button>
             )}
-            <span style={subtle}>{quoting ? 'quoting…' : swapQuote ? `min ${fmtEth(swapQuote.minOut, swapSide === 'buy' ? 3 : 4)}` : ''}</span>
+            <span>{quoting ? 'quoting…' : swapQuote ? `min ${fmtEth(swapQuote.minOut, swapSide === 'buy' ? 3 : 4)}` : ''}</span>
           </div>
         </>
       )}
 
       <StatusLine state={plan} error={error} isMobile={isMobile} />
 
-      <div style={{ ...subtle, marginTop: 10, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-        <a href={NFTX_LINKS.collection} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline' }}>NFTX page</a>
-        <a href={NFTX_LINKS.pools} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline' }}>Pools &amp; LP</a>
-        <a href={NFTX_LINKS.activity} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline' }}>Activity</a>
-        <span>0.9% pool fee · mint/redeem free</span>
-      </div>
+      <p style={{ marginTop: 12 }}>
+        <a href={NFTX_LINKS.collection} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline' }}>NFTX</a>
+        {' · '}
+        <a href={NFTX_LINKS.pools} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline' }}>Pools</a>
+        {' · 0.9% pool fee · mint/redeem free'}
+      </p>
     </div>
   );
 };

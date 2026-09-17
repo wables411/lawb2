@@ -256,6 +256,9 @@ const NFTGallery: React.FC<NFTGalleryProps> = ({ isOpen, onClose, onMinimize, wa
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const [hasMoreResults, setHasMoreResults] = useState(false);
+  // Alchemy pages by cursor, not number: pageKeys[n] is the cursor that yields page n+1
+  // (pageKeys[0] is undefined = first page). Reset with the collection/view.
+  const pageKeysRef = useRef<(string | undefined)[]>([undefined]);
   const [currentCollection, setCurrentCollection] = useState<Collection>(COLLECTIONS[0]);
   const [showSolanaPrompt, setShowSolanaPrompt] = useState(false);
   const [solanaAddress, setSolanaAddress] = useState<string | null>(null);
@@ -349,7 +352,7 @@ const NFTGallery: React.FC<NFTGalleryProps> = ({ isOpen, onClose, onMinimize, wa
               response = await getAlchemyNFTsForOwner(contractAddress, walletAddressToFetch, 100, chainId);
             } else {
               // For all/recent view, get all NFTs from collection
-              response = await getAlchemyNFTsForCollection(contractAddress, 100, chainId);
+              response = await getAlchemyNFTsForCollection(contractAddress, 100, chainId, pageKeysRef.current[currentPage - 1]);
             }
           } else {
             // Fallback to OpenSea if not in contract map
@@ -364,7 +367,7 @@ const NFTGallery: React.FC<NFTGalleryProps> = ({ isOpen, onClose, onMinimize, wa
               response = await getAlchemyNFTsForOwner(contractAddress, walletAddressToFetch, 100, chainId);
             } else {
               // For all/recent view, get all NFTs from collection
-              response = await getAlchemyNFTsForCollection(contractAddress, 100, chainId);
+              response = await getAlchemyNFTsForCollection(contractAddress, 100, chainId, pageKeysRef.current[currentPage - 1]);
             }
           } else {
             // Fallback to Scatter API if not in contract map
@@ -372,7 +375,13 @@ const NFTGallery: React.FC<NFTGalleryProps> = ({ isOpen, onClose, onMinimize, wa
           }
         }
         setNfts(response.data);
-        setTotalPages(response.totalPages);
+        if (response.pageKey !== undefined || (response.hasMore && currentCollection.api !== 'opensea-solana')) {
+          // Cursor-paged (Alchemy): remember the cursor for the next page and expose it as a page.
+          pageKeysRef.current[currentPage] = response.pageKey;
+          setTotalPages(response.hasMore ? currentPage + 1 : currentPage);
+        } else {
+          setTotalPages(Math.max(response.totalPages, pageKeysRef.current.length > 1 ? currentPage : 1));
+        }
         setTotalCount(response.totalCount);
         setHasMoreResults(response.hasMore || false);
       } catch (err) {
@@ -449,6 +458,7 @@ const NFTGallery: React.FC<NFTGalleryProps> = ({ isOpen, onClose, onMinimize, wa
     setCurrentPage(1);
     setSelectedNft(null); // Clear selected NFT when changing collection
     setHasMoreResults(false); // Reset hasMore flag
+    pageKeysRef.current = [undefined];
   };
 
   const renderDetailView = () => {
@@ -528,7 +538,7 @@ const NFTGallery: React.FC<NFTGalleryProps> = ({ isOpen, onClose, onMinimize, wa
             <>
               <div style={{ marginBottom: '12px', display: 'flex', gap: '6px', flexWrap: 'wrap', fontSize: '11px' }}>
                 <button
-                  onClick={() => setViewMode('all')}
+                  onClick={() => { setViewMode('all'); setCurrentPage(1); pageKeysRef.current = [undefined]; }}
                   style={{
                     background: viewMode === 'all' ? '#808080' : '#c0c0c0',
                     border: '2px outset #c0c0c0',
@@ -541,7 +551,7 @@ const NFTGallery: React.FC<NFTGalleryProps> = ({ isOpen, onClose, onMinimize, wa
                   All NFTs
                 </button>
                 <button
-                  onClick={() => setViewMode('recent')}
+                  onClick={() => { setViewMode('recent'); setCurrentPage(1); pageKeysRef.current = [undefined]; }}
                   disabled={!walletAddress}
                   style={{
                     background: viewMode === 'recent' ? '#808080' : '#c0c0c0',
@@ -556,7 +566,7 @@ const NFTGallery: React.FC<NFTGalleryProps> = ({ isOpen, onClose, onMinimize, wa
                   Recently Minted
                 </button>
                 <button
-                  onClick={() => setViewMode('owned')}
+                  onClick={() => { setViewMode('owned'); setCurrentPage(1); pageKeysRef.current = [undefined]; }}
                   disabled={!walletAddress && !solanaAddress}
                   style={{
                     background: viewMode === 'owned' ? '#808080' : '#c0c0c0',
@@ -704,7 +714,7 @@ const NFTGallery: React.FC<NFTGalleryProps> = ({ isOpen, onClose, onMinimize, wa
             <>
               <div style={{ marginBottom: '20px', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                 <button
-                  onClick={() => setViewMode('all')}
+                  onClick={() => { setViewMode('all'); setCurrentPage(1); pageKeysRef.current = [undefined]; }}
                   style={{
                     background: viewMode === 'all' ? '#808080' : '#c0c0c0',
                     border: '2px outset #c0c0c0',
@@ -716,7 +726,7 @@ const NFTGallery: React.FC<NFTGalleryProps> = ({ isOpen, onClose, onMinimize, wa
                   All NFTs
                 </button>
                 <button
-                  onClick={() => setViewMode('recent')}
+                  onClick={() => { setViewMode('recent'); setCurrentPage(1); pageKeysRef.current = [undefined]; }}
                   disabled={!walletAddress}
                   style={{
                     background: viewMode === 'recent' ? '#808080' : '#c0c0c0',
@@ -730,7 +740,7 @@ const NFTGallery: React.FC<NFTGalleryProps> = ({ isOpen, onClose, onMinimize, wa
                   Recently Minted
                 </button>
                 <button
-                  onClick={() => setViewMode('owned')}
+                  onClick={() => { setViewMode('owned'); setCurrentPage(1); pageKeysRef.current = [undefined]; }}
                   disabled={!walletAddress && !solanaAddress}
                   style={{
                     background: viewMode === 'owned' ? '#808080' : '#c0c0c0',
@@ -864,7 +874,7 @@ const NFTGallery: React.FC<NFTGalleryProps> = ({ isOpen, onClose, onMinimize, wa
               <>
             <div style={{ marginBottom: '20px', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
               <button
-                onClick={() => setViewMode('all')}
+                onClick={() => { setViewMode('all'); setCurrentPage(1); pageKeysRef.current = [undefined]; }}
                 style={{
                   background: viewMode === 'all' ? '#808080' : '#c0c0c0',
                   border: '2px outset #c0c0c0',
@@ -876,7 +886,7 @@ const NFTGallery: React.FC<NFTGalleryProps> = ({ isOpen, onClose, onMinimize, wa
                 All NFTs
               </button>
               <button
-                onClick={() => setViewMode('recent')}
+                onClick={() => { setViewMode('recent'); setCurrentPage(1); pageKeysRef.current = [undefined]; }}
                 disabled={!walletAddress}
                 style={{
                   background: viewMode === 'recent' ? '#808080' : '#c0c0c0',
@@ -890,7 +900,7 @@ const NFTGallery: React.FC<NFTGalleryProps> = ({ isOpen, onClose, onMinimize, wa
                 Recently Minted
               </button>
               <button
-                onClick={() => setViewMode('owned')}
+                onClick={() => { setViewMode('owned'); setCurrentPage(1); pageKeysRef.current = [undefined]; }}
                 disabled={!walletAddress && !solanaAddress}
                 style={{
                   background: viewMode === 'owned' ? '#808080' : '#c0c0c0',
@@ -1022,7 +1032,7 @@ const NFTGallery: React.FC<NFTGalleryProps> = ({ isOpen, onClose, onMinimize, wa
                     </span>
                     <button
                       onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-                      disabled={currentPage === totalPages}
+                      disabled={currentPage === totalPages && !hasMoreResults}
                       style={{
                         background: '#c0c0c0',
                         border: '2px outset #c0c0c0',

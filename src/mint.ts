@@ -79,6 +79,8 @@ interface NFTResponse {
   totalPages: number;
   data: NFT[];
   hasMore?: boolean; // Indicates if there are more results available
+  /** Alchemy cursor for the NEXT page (getNFTsForContract); absent on the last page. */
+  pageKey?: string;
 }
 
 interface OpenSeaNft {
@@ -291,13 +293,14 @@ export async function mintNFT(walletAddress: string, selectedLists: Array<{id: s
 
 // Fetch NFTs from Alchemy API for EVM collections (supports Ethereum and Base)
 // Fetch NFTs from a collection using Alchemy API (for recent mints, not filtered by owner)
-export async function getAlchemyNFTsForCollection(contractAddress: string, pageSize: number = 50, chainId: number = 1): Promise<NFTResponse> {
+export async function getAlchemyNFTsForCollection(contractAddress: string, pageSize: number = 50, chainId: number = 1, pageKey?: string): Promise<NFTResponse> {
   try {
     // Determine chain parameter (1 = Ethereum, 8453 = Base)
     const chain = chainId === 8453 ? 'base' : 'ethereum';
     
-    // Use Netlify function proxy to keep API key server-side (no owner parameter = getNFTsForContract)
-    const proxyUrl = `/.netlify/functions/alchemy-nft?contractAddress=${encodeURIComponent(contractAddress)}&chain=${chain}&pageSize=${pageSize}`;
+    // Use Netlify function proxy to keep API key server-side (no owner parameter = getNFTsForContract).
+    // `pageKey` is Alchemy's cursor: the proxy forwards it, so the gallery can page past 100.
+    const proxyUrl = `/.netlify/functions/alchemy-nft?contractAddress=${encodeURIComponent(contractAddress)}&chain=${chain}&pageSize=${pageSize}${pageKey ? `&pageKey=${encodeURIComponent(pageKey)}` : ''}`;
     const response = await cachedFetch(proxyUrl);
     
     if (!response.ok) {
@@ -388,7 +391,8 @@ export async function getAlchemyNFTsForCollection(contractAddress: string, pageS
       totalCount: transformedNfts.length, // Show actual count fetched
       totalPages: 1,
       data: transformedNfts,
-      hasMore: hasMore // Add flag to indicate more results available
+      hasMore: hasMore, // Add flag to indicate more results available
+      pageKey: typeof data.pageKey === 'string' ? data.pageKey : undefined,
     };
   } catch (error) {
     console.error('Error getting Alchemy NFTs for collection:', error);
