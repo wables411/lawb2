@@ -298,7 +298,7 @@ const Mobile = () => {
     { label: `SOL NFTS FOLDER`, icon: '/assets/solfolder.png', action: () => setShowSolFolder(true) },
     { label: 'tokens', icon: '/assets/lawbticker.webp', action: () => setShowLawbPopup(true) },
     { label: 'Remilia', icon: '/assets/remilia-folder.webp', action: () => setShowRemiliaFolder(true) },
-    { label: 'Lawb NFT Gallery', icon: '/assets/evmfolder.png', action: () => navigate('/gallery') },
+    { label: 'Lawb NFT Gallery', icon: '/assets/evmfolder.png', action: () => setActiveView('gallery') },
     { label: 'Meme Generator', icon: '/assets/meme.webp', action: () => setShowMemeGenerator(true) },
     { label: 'Reef Run', icon: '/assets/reef-arcade.svg', action: () => navigate('/reefrun') },
     { label: 'Lawb Chess', icon: '/assets/chess.svg', action: () => navigate('/chess') },

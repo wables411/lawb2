@@ -230,7 +230,12 @@ function App() {
       }
       setShowMintPopup(true);
     } else if (action === 'nft-gallery') {
-      navigate('/gallery');
+      setMinimizedPopups((prev) => {
+        const next = new Set(prev);
+        next.delete('nft-gallery-popup');
+        return next;
+      });
+      setShowNFTGallery(true);
     } else if (action === 'meme-generator') {
       setShowMemeGenerator(true);
     } else if (action === 'lawb-profile') {
