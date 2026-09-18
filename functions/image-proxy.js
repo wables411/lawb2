@@ -11,6 +11,7 @@ const ALLOWED_HOSTS = new Set([
   'dweb.link',
   'gateway.pinata.cloud',
   'cloudflare-ipfs.com',
+  'gateway.pinit.io',
   'www.scatter.art',
   'scatter.art',
   'nft-cdn.alchemy.com',
@@ -24,7 +25,7 @@ const ALLOWED_HOSTS = new Set([
 ]);
 
 // ipfs.io rate-limits; when a gateway URL 429s, retry the same CID on the next one.
-const IPFS_GATEWAYS = ['https://ipfs.io', 'https://dweb.link'];
+const IPFS_GATEWAYS = ['https://ipfs.io', 'https://dweb.link', 'https://gateway.pinit.io'];
 const MAX_BYTES = 12 * 1024 * 1024;
 
 function ipfsPath(u) {
