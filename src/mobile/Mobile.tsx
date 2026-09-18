@@ -184,7 +184,7 @@ const EVM_NFTS = [
   { id: 'lawbsters', name: 'Lawbsters', image: '/assets/lawbsters.gif', description: '420 Lawbsters. ETH.' },
   { id: 'lawbstarz', name: 'Lawbstarz', image: '/assets/lawbstarz.webp', description: '666 Lawbstarz. ETH.' },
   { id: 'halloween', name: 'Halloween', image: '/assets/lawbsterhalloween.webp', description: 'Halloween Lawbsters. BASE.' },
-  { id: 'pixelawbs', name: 'Pixelawbs', image: '/assets/pixelawb.png', description: '2222 Pixelawbs. ETH.' },
+  { id: 'pixelawbs', name: 'Pixelawbs', image: '/assets/pixelawb.png', description: '1153 Pixelawbsters. ETH.' },
   { id: 'asciilawbs', name: 'ASCII Lawbsters', image: '/assets/asciilawb.GIF', description: '420 ASCII Lawbsters. BASE.' },
   { id: 'red-vs-blue', name: 'Red VS Blue', image: '/images/racing-flag.svg', description: 'RED vs BLUE: A LAWBSTER RACE TO REMEMBER. ETH.' },
 ];
@@ -253,6 +253,7 @@ const Mobile = () => {
   const [showMiladychanPopup, setShowMiladychanPopup] = useState(false);
   const [showLeaderboardPopup, setShowLeaderboardPopup] = useState(false);
   const [showUwUPopup, setShowUwUPopup] = useState(false);
+  const [showPurityPopup, setShowPurityPopup] = useState(false);
   const [mintPopupType, setMintPopupType] = useState<'selection' | 'pixelawbs' | 'asciilawbs'>('selection');
 
   // Twitter widgets loading for both lawbsters and lawbstarz popups on mobile
@@ -298,6 +299,8 @@ const Mobile = () => {
     { label: `EVM NFT'S FOLDER`, icon: '/assets/evmfolder.png', action: () => setShowEvmFolder(true) },
     { label: `SOL NFTS FOLDER`, icon: '/assets/solfolder.png', action: () => setShowSolFolder(true) },
     { label: 'tokens', icon: '/assets/lawbticker.webp', action: () => setShowLawbPopup(true) },
+    { label: 'Purity', icon: '/assets/purityfinance.png', action: () => setShowPurityPopup(true) },
+    { label: 'Lawb.Shop', icon: '/assets/lawbshop.png', action: () => window.open('https://store.fun/lawbshop', '_blank', 'noopener,noreferrer') },
     { label: 'Remilia', icon: '/assets/remilia-folder.webp', action: () => setShowRemiliaFolder(true) },
     { label: 'Lawb NFT Gallery', icon: '/assets/evmfolder.png', action: () => setActiveView('gallery') },
     { label: 'Meme Generator', icon: '/assets/meme.webp', action: () => setShowMemeGenerator(true) },
@@ -794,6 +797,24 @@ const Mobile = () => {
         <MemeGenerator />
       </MobilePopup98>
       {/* Miladychan Popup */}
+      <MobilePopup98 isOpen={showPurityPopup} onClose={() => setShowPurityPopup(false)} title="purity">
+        <p style={{ marginBottom: '12px', fontSize: '16px', lineHeight: '1.6' }}>
+          purify your wallet and cleanse your soul with Purity Finance.
+        </p>
+        <p style={{ marginBottom: '12px', fontSize: '16px', lineHeight: '1.6' }}>
+          swap any sol token in your wallet directly for $LAWB
+        </p>
+        <a href="https://www.purity.finance/lawb" target="_blank" rel="noopener noreferrer" style={{
+          cursor: 'pointer',
+          fontSize: '16px',
+          padding: '8px 12px',
+          display: 'inline-block',
+          minHeight: '44px',
+          lineHeight: '28px',
+          touchAction: 'manipulation'
+        }}>click to Purify</a>
+        <img src="/assets/puritylawb.png" alt="Purity Lawb" style={{ maxWidth: '100%', marginTop: '10px' }} />
+      </MobilePopup98>
       <MobilePopup98 isOpen={showMiladychanPopup} onClose={() => setShowMiladychanPopup(false)} title="Miladychan">
         <p style={{ marginBottom: '12px', fontSize: '16px', lineHeight: '1.6' }}>
           miladychan is a realtime imageboard inspired by the early 00's anonymous imageboard and its culture - embracing the loosely organized discussion & light-hearted funposting enabled by anonymity and transciency. Click(button) to be lawbed.

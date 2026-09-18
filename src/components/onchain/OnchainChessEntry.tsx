@@ -18,7 +18,7 @@ export const OnchainChessEntry: React.FC = () => {
     // bounded height, so this must be flex:1 + min-height:0 + overflow-y:auto or the
     // (tall) lobby gets clipped with no way to reach the open-games / sandbox below.
     <div style={{
-      flex: '1 1 auto', minHeight: 0, width: '100%', overflowY: 'auto', overflowX: 'hidden',
+      flex: '1 1 auto', minHeight: 0, width: '100%', boxSizing: 'border-box', overflowY: 'auto', overflowX: 'hidden',
       display: 'flex', flexDirection: 'column', alignItems: 'center',
       padding: '12px 12px 32px', WebkitOverflowScrolling: 'touch',
     }}>

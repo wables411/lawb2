@@ -52,6 +52,11 @@ const useStyles = createUseStyles({
     display: 'flex',
     alignItems: 'center',
     gap: '4px',
+    // Phones: this section used to run 60px past the screen edge (wallet pill + clock
+    // never shrank). Let it shrink and ellipsize instead.
+    minWidth: 0,
+    flexShrink: 1,
+    overflow: 'hidden',
   },
   menuButton: {
     background: 'linear-gradient(to bottom, #5a6578, #4a5568)',
@@ -194,6 +199,10 @@ const useStyles = createUseStyles({
     background: 'rgba(0, 0, 0, 0.2)',
     fontSize: '11px',
     color: '#cbd5e0',
+    minWidth: 0,
+    overflow: 'hidden',
+    whiteSpace: 'nowrap',
+    textOverflow: 'ellipsis',
   },
   statusDot: {
     width: '8px',
@@ -339,9 +348,11 @@ const LinuxNavBar: React.FC<LinuxNavBarProps> = ({
                 mobile gets the same strip on the setup card and the profile popup. */}
             {!isMobile && <IdentityStrip variant="compact" />}
           </div>
-          <div className={classes.clock}>
-            {formatTime(currentTime)}
-          </div>
+          {!isMobile && (
+            <div className={classes.clock}>
+              {formatTime(currentTime)}
+            </div>
+          )}
         </div>
       </div>
       
