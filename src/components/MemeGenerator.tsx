@@ -1,7 +1,8 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { createUseStyles } from 'react-jss';
 import { layoutWithLines, prepareWithSegments } from '@chenglou/pretext';
-import { getCollectionNFTs, getOpenSeaNFTs, getOpenSeaSolanaNFTs, getOpenSeaSolanaNFTsByOwner } from '../mint';
+import { getAlchemyNFTsForCollection, getCollectionNFTs, getOpenSeaNFTs, getOpenSeaSolanaNFTs, getOpenSeaSolanaNFTsByOwner } from '../mint';
+import { NFT_COLLECTIONS as COLLECTION_CONFIG } from '../config/nftCollections';
 import type { NFT } from '../mint';
 import { v4 as uuidv4 } from 'uuid';
 import { ipfsToHttp } from '../utils/ipfs';
@@ -226,12 +227,15 @@ const useStyles = createUseStyles({
   },
 });
 
+// EVM collections resolve through the Alchemy proxy (same as the gallery): its CDN
+// copies are the only image source that reliably loads — ipfs.io / scatter.art
+// rate-limit browsers with 429s, which is what "broke" random picks.
 const NFT_COLLECTIONS = [
-  { id: 'lawbsters', name: 'Lawbsters', api: 'opensea', slug: 'lawbsters', chain: 'ethereum' },
-  { id: 'lawbstarz', name: 'Lawbstarz', api: 'opensea', slug: 'lawbstarz', chain: 'ethereum' },
-  { id: 'pixelawbs', name: 'Pixelawbsters', api: 'scatter', slug: 'pixelawbs' },
-  { id: 'halloween', name: 'Halloween Lawbsters', api: 'opensea', slug: 'a-lawbster-halloween', chain: 'base' },
-  { id: 'asciilawbs', name: 'ASCII Lawbsters', api: 'opensea', slug: 'asciilawbs', chain: 'base' },
+  { id: 'lawbsters', name: 'Lawbsters', api: 'opensea', slug: 'lawbsters', chain: 'ethereum', contract: COLLECTION_CONFIG.lawbsters },
+  { id: 'lawbstarz', name: 'Lawbstarz', api: 'opensea', slug: 'lawbstarz', chain: 'ethereum', contract: COLLECTION_CONFIG.lawbstarz },
+  { id: 'pixelawbs', name: 'Pixelawbsters', api: 'scatter', slug: 'pixelawbs', contract: COLLECTION_CONFIG.pixelawbs },
+  { id: 'halloween', name: 'Halloween Lawbsters', api: 'opensea', slug: 'a-lawbster-halloween', chain: 'base', contract: COLLECTION_CONFIG.halloween_lawbsters },
+  { id: 'asciilawbs', name: 'ASCII Lawbsters', api: 'opensea', slug: 'asciilawbs', chain: 'base', contract: COLLECTION_CONFIG.asciilawbs },
   // Solana collections
   { id: 'lawbstation', name: 'Lawbstation', api: 'opensea-solana', slug: 'lawbstation', chain: 'solana' },
   { id: 'nexus', name: 'Nexus', api: 'opensea-solana', slug: 'lawbnexus', chain: 'solana' },
@@ -311,9 +315,21 @@ const wrapTextWithPretext = (
   return [normalized];
 };
 
+/**
+ * The canvas needs CORS-clean pixels and none of the NFT image hosts send them
+ * (ipfs.io / scatter.art also 429 browsers), so every remote image is fetched
+ * through our own same-origin proxy (functions/image-proxy.js). Local uploads
+ * (blob:/data:) are drawn directly.
+ */
+function proxied(url: string): string {
+  if (/^(blob:|data:|\/)/.test(url)) return url;
+  return `/.netlify/functions/image-proxy?url=${encodeURIComponent(url)}`;
+}
+
 function resolveNftImageUrl(nft: Partial<NFT> & Record<string, any>): string | null {
-  const direct = nft.image || nft.image_url || nft.image_url_shrunk || nft.old_image_url;
-  if (typeof direct === 'string' && direct.trim()) return ipfsToHttp(direct.trim());
+  // Prefer a CDN copy (Alchemy/OpenSea hand back image_url) over the raw ipfs:// in `image`.
+  const direct = nft.image_url || nft.image_url_shrunk || nft.image || nft.old_image_url;
+  if (typeof direct === 'string' && direct.trim()) return proxied(ipfsToHttp(direct.trim()));
 
   // Some providers embed image only in stringified metadata.
   const rawMeta = nft.metadata;
@@ -321,7 +337,7 @@ function resolveNftImageUrl(nft: Partial<NFT> & Record<string, any>): string | n
     try {
       const parsed = JSON.parse(rawMeta);
       const metaImage = parsed?.image || parsed?.image_url || parsed?.imageUrl;
-      if (typeof metaImage === 'string' && metaImage.trim()) return ipfsToHttp(metaImage.trim());
+      if (typeof metaImage === 'string' && metaImage.trim()) return proxied(ipfsToHttp(metaImage.trim()));
     } catch {
       // ignore malformed metadata payloads
     }
@@ -821,7 +837,12 @@ function MemeGenerator() {
     try {
       console.log('Fetching NFTs for collection:', collection);
       let nfts;
-      if (collection.api === 'opensea') {
+      const contract = (collection as { contract?: { address: string; chainId: number } }).contract;
+      if (contract) {
+        // Random page of the collection from Alchemy (CDN-hosted images).
+        const resp = await getAlchemyNFTsForCollection(contract.address, 50, contract.chainId);
+        nfts = resp.data;
+      } else if (collection.api === 'opensea') {
         console.log('Using OpenSea API for:', collection.slug);
         const resp = await getOpenSeaNFTs(collection.slug, 50);
         nfts = resp.data;
