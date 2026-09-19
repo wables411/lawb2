@@ -124,6 +124,9 @@
   -webkit-overflow-scrolling: touch;
 }
 .lc-lcd::-webkit-scrollbar { display: none; }
+.lc-lcd { display: flex; flex-direction: column; }
+/* !important because ChessPageSimple.css pins .chess-game margin-top:0 !important */
+.chess-page-simple .lc-page .lc-lcd > * { flex: 0 0 auto; width: 100%; margin-top: auto !important; margin-bottom: auto !important; }
 .lc-lcd b, .lc-lcd strong, .lc-lcd h1, .lc-lcd h2, .lc-lcd h3, .lc-lcd h4 { font-weight: 400; }
 .lc-lcd button, .lc-lcd input, .lc-lcd select, .lc-lcd textarea { font-family: var(--font); }
 .lc-lcd a { color: inherit; text-decoration: underline; text-underline-offset: 0.12em; }
@@ -414,6 +417,32 @@
   flex: 0 0 auto !important;
   margin: 0 auto !important;
 }
+
+
+/* chess-set dropdown: open below the button, never over the title card above it */
+.chess-page-simple .lc-page .lc-lcd .chess-game .single-setup-dropdown-menu {
+  position: absolute !important;
+  top: calc(100% + 4px) !important;
+  bottom: auto !important;
+  left: 0 !important;
+  right: 0 !important;
+  background: var(--lcd) !important;
+  border: 2px solid var(--lcd-dark) !important;
+  box-shadow: none !important;
+  z-index: 20 !important;
+}
+.chess-page-simple .lc-page .lc-lcd .chess-game .single-setup-dropdown-item {
+  padding: 6px 10px !important;
+  border-bottom: 1px solid var(--lcd-mid) !important;
+  color: var(--lcd-dark) !important;
+  font-size: 17px !important;
+  letter-spacing: 0.04em;
+  background: none !important;
+}
+.chess-page-simple .lc-page .lc-lcd .chess-game .single-setup-dropdown-item:last-child { border-bottom: 0 !important; }
+.chess-page-simple .lc-page .lc-lcd .chess-game .single-setup-dropdown-item:hover { background: var(--lcd-dark) !important; color: var(--lcd) !important; }
+.chess-page-simple .lc-page .lc-lcd .chess-game .single-setup-dropdown-item.locked { color: var(--lcd-mid) !important; background: none !important; }
+.chess-page-simple .lc-page .lc-lcd .chess-game .single-setup-dropdown-btn { text-align: center !important; }
 
 /* ---- phones ---- */
 @media (max-width: 768px) {

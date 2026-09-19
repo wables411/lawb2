@@ -40,12 +40,17 @@ const useStyles = createUseStyles({
     display: 'flex',
     alignItems: 'center',
     gap: '4px',
+    // Left and right take equal space so the center section sits on the true center
+    // (the wallet cluster is wider than the Applications button).
+    // Phones keep the old auto/shrink split: a 1/3 share clips the wallet pill at 375px.
+    flex: ({ isMobile }: LinuxNavBarStyleProps) => isMobile ? '0 0 auto' : '1 1 0',
+    minWidth: 0,
   },
   centerSection: {
     display: 'flex',
     alignItems: 'center',
     gap: '4px',
-    flex: 1,
+    flex: '1 1 0',
     justifyContent: 'center',
   },
   rightSection: {
@@ -55,7 +60,8 @@ const useStyles = createUseStyles({
     // Phones: this section used to run 60px past the screen edge (wallet pill + clock
     // never shrank). Let it shrink and ellipsize instead.
     minWidth: 0,
-    flexShrink: 1,
+    flex: ({ isMobile }: LinuxNavBarStyleProps) => isMobile ? '0 1 auto' : '1 1 0',
+    justifyContent: 'flex-end',
     overflow: 'hidden',
   },
   menuButton: {
