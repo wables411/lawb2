@@ -319,10 +319,10 @@
   justify-content: flex-start !important;
 }
 .chess-page-simple .lc-page .lc-lcd .chess-game .chessboard-container {
-  width: min(58vh, 86vw, 560px) !important;
-  height: min(58vh, 86vw, 560px) !important;
-  max-width: min(58vh, 86vw, 560px) !important;
-  max-height: min(58vh, 86vw, 560px) !important;
+  width: min(55vh, 86vw, 560px) !important;
+  height: min(55vh, 86vw, 560px) !important;
+  max-width: min(55vh, 86vw, 560px) !important;
+  max-height: min(55vh, 86vw, 560px) !important;
   min-width: 240px !important;
   min-height: 240px !important;
   border: 3px solid var(--lcd-dark);
