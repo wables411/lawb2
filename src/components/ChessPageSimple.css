@@ -30,7 +30,7 @@ body.chess-route #root {
   height: 100dvh;
   display: flex;
   flex-direction: column;
-  background: #1e1e1e;
+  background: #0b120a; /* moss body ground */
   overflow: hidden;
   position: relative;
   box-sizing: border-box;
@@ -260,7 +260,7 @@ body.chess-route #root {
    the arena/practice panels readable on top of the animation. */
 .chess-page-simple {
   background:
-    linear-gradient(rgba(10, 16, 28, 0.55), rgba(10, 16, 28, 0.55)),
+    linear-gradient(rgba(11, 18, 10, 0.55), rgba(11, 18, 10, 0.55)),
     url('/assets/background.webp') center center / cover no-repeat fixed;
 }
 

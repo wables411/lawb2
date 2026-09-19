@@ -16,7 +16,7 @@ import {
 import { getGlobalElo } from '../../firebaseElo';
 import { GameStatus, WagerKind, parseGameTuple, type OnchainGame } from '../../utils/lawbChessBoard';
 import { codeToString, stringToCode, type GameCode } from '../../utils/lawbChessMoves';
-import { oc as C, solid, ocInput, ocBtnPrimary, ocBtnSecondary, ocChip, FieldLabel, TokenGlyph } from './onchainUi';
+import { oc as C, solid, ocInput, ocBtnPrimary, ocBtnSecondary, ocChip, FieldLabel, TokenGlyph, ocBtnGhost, OcArenaHeader, OcPill, OcModule, FONT, LCD, LCD_DARK, LCD_ACCENT } from './onchainUi';
 
 type WagerType = 'native' | 'erc20' | 'erc721' | 'erc1155';
 
@@ -221,62 +221,27 @@ export const OnchainChessLobby: React.FC<OnchainChessLobbyProps> = ({ onEnterGam
 
   return (
     <div style={{
-      display: 'flex', flexDirection: 'column', gap: 16, padding: 18,
-      width: '100%', maxWidth: 440, margin: '0 auto', flexShrink: 0, boxSizing: 'border-box',
-      fontFamily: "ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif",
-      color: C.ink, backgroundImage: C.panel, border: `1px solid ${C.line}`, borderRadius: 16,
-      boxShadow: '0 24px 60px rgba(0,0,0,.45)',
+      display: 'flex', flexDirection: 'column', gap: 14,
+      width: '100%', maxWidth: 940, margin: '0 auto', flexShrink: 0, boxSizing: 'border-box',
+      fontFamily: FONT, color: C.ink, backgroundImage: 'none',
     }}>
       {/* header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
-          <div style={{
-            width: 36, height: 36, borderRadius: 10, display: 'grid', placeItems: 'center', fontSize: 18,
-            backgroundImage: solid('#0c2436'), border: `1px solid ${C.line2}`, boxShadow: `inset 0 0 16px rgba(63,224,214,.25)`,
-          }}>⛓</div>
-          <div>
-            <div style={{ fontSize: 14, fontWeight: 800, letterSpacing: '.13em', textTransform: 'uppercase', color: C.ink }}>
-              Lawb <span style={{ color: C.cyan }}>Chess</span>
-            </div>
-            <div style={{ fontFamily: 'ui-monospace, monospace', fontSize: 10, letterSpacing: '.14em', textTransform: 'uppercase', color: C.muted2 }}>
-              On-Chain Arena
-            </div>
-          </div>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-          {myGlobalElo !== null && (
-            <span style={{
-              display: 'inline-flex', alignItems: 'center', fontFamily: 'ui-monospace, monospace', fontSize: 11,
-              padding: '7px 11px', borderRadius: 999, color: C.muted,
-              backgroundImage: solid('#0a1322'), border: `1px solid ${C.line}`,
-            }}>
-              GLOBAL ELO {myGlobalElo}
-            </span>
-          )}
-          <span style={{
-            display: 'inline-flex', alignItems: 'center', gap: 7, fontFamily: 'ui-monospace, monospace', fontSize: 11,
-            padding: '7px 11px', borderRadius: 999, color: deployedHere ? C.muted : C.gold,
-            backgroundImage: solid('#0a1322'), border: `1px solid ${deployedHere ? C.line : C.goldline}`,
-          }}>
-            <span style={{ width: 7, height: 7, borderRadius: '50%',
-              backgroundImage: solid(deployedHere ? C.cyan : C.gold),
-              boxShadow: `0 0 8px ${deployedHere ? C.cyan : C.gold}` }} />
-            {chainName}
-          </span>
-        </div>
-      </div>
+      <OcArenaHeader title="Lobby" right={<>
+        {myGlobalElo !== null && <OcPill>Global ELO {myGlobalElo}</OcPill>}
+        <OcPill tone={deployedHere ? 'cyan' : 'gold'}>{chainName}</OcPill>
+      </>} />
 
       {/* connection / chain gate */}
       {!isConnected && (
-        <div style={{ fontSize: 12.5, color: C.gold, backgroundImage: solid('rgba(242,183,60,.08)'),
-          border: `1px solid ${C.goldline}`, borderRadius: 11, padding: '11px 13px' }}>
+        <div style={{ fontSize: 19, color: C.gold, backgroundImage: 'none',
+          border: `2px solid ${C.goldline}`, padding: '8px 12px' }}>
           Connect your wallet to create or join a wager.
         </div>
       )}
       {isConnected && !deployedHere && (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap',
-          fontSize: 12.5, color: C.ink, backgroundImage: solid('rgba(242,183,60,.08)'),
-          border: `1px solid ${C.goldline}`, borderRadius: 11, padding: '11px 13px' }}>
+          fontSize: 19, color: C.ink, backgroundImage: 'none',
+          border: `2px solid ${C.goldline}`, padding: '8px 12px' }}>
           <span>On-chain chess runs on <strong style={{ color: C.gold }}>Arbitrum</strong> ($DMT), <strong style={{ color: C.gold }}>Ethereum</strong> ($CULT) and <strong style={{ color: C.gold }}>Base</strong>.</span>
           <button type="button" onClick={() => switchChain?.({ chainId: ARBITRUM_ID })} style={ocBtnSecondary}>
             Switch to Arbitrum
@@ -284,13 +249,11 @@ export const OnchainChessLobby: React.FC<OnchainChessLobbyProps> = ({ onEnterGam
         </div>
       )}
 
+      {/* two LCD modules side by side on desktop (remilia's paired columns), stacked on phones */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', gap: 14, alignItems: 'start' }}>
       {/* create a wager */}
-      <div style={{ backgroundImage: C.card, border: `1px solid ${C.line}`, borderRadius: 14, padding: 16,
-        opacity: createDisabled && isConnected && !deployedHere ? 0.55 : 1 }}>
-        <div style={{ fontSize: 12.5, fontWeight: 800, letterSpacing: '.12em', textTransform: 'uppercase', marginBottom: 3, color: C.ink }}>
-          Create a wager
-        </div>
-        <div style={{ fontSize: 12, color: C.muted, marginBottom: 14, lineHeight: 1.45 }}>
+      <OcModule title="赌注 Create a wager" style={{ opacity: createDisabled && isConnected && !deployedHere ? 0.55 : 1 }}>
+        <div style={{ fontSize: 18, color: C.muted, marginBottom: 14, lineHeight: 1.45 }}>
           The blockchain is referee and bank — it validates every move on-chain, escrows both stakes, and pays the winner automatically.
         </div>
 
@@ -330,11 +293,11 @@ export const OnchainChessLobby: React.FC<OnchainChessLobbyProps> = ({ onEnterGam
             <div style={{ marginBottom: 14 }}>
               <FieldLabel>Amount — each player stakes</FieldLabel>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, backgroundImage: C.inset,
-                border: `1px solid ${C.line}`, borderRadius: 12, padding: '6px 10px' }}>
+                border: `2px solid ${C.line2}`, padding: '2px 10px' }}>
                 <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal"
                   style={{ flex: 1, minWidth: 0, background: 'transparent', border: 0, outline: 'none',
-                    color: C.ink, fontFamily: 'ui-monospace, monospace', fontSize: 22, fontWeight: 700 }} />
-                <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: 13, fontWeight: 700, color: C.gold }}>{unitLabel}</span>
+                    color: C.ink, fontFamily: FONT, fontSize: 32, lineHeight: 1.1 }} />
+                <span style={{ fontFamily: FONT, fontSize: 20, color: C.gold }}>{unitLabel}</span>
               </div>
               {activeChip === 'custom' && (
                 <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
@@ -366,7 +329,7 @@ export const OnchainChessLobby: React.FC<OnchainChessLobbyProps> = ({ onEnterGam
                   <input value={quantity} onChange={(e) => setQuantity(e.target.value)} placeholder="Qty" style={{ ...ocInput(), maxWidth: 72 }} />
                 )}
               </div>
-              <div style={{ fontSize: 11, color: C.muted2 }}>Same-collection wager · winner takes both · no house fee.</div>
+              <div style={{ fontSize: 16, color: C.muted2 }}>Same-collection wager · winner takes both · no house fee.</div>
             </div>
           )}
 
@@ -392,27 +355,23 @@ export const OnchainChessLobby: React.FC<OnchainChessLobbyProps> = ({ onEnterGam
           </button>
         </fieldset>
 
-        <div style={{ display: 'flex', gap: 8, marginTop: 12, fontSize: 11.5, color: C.muted, lineHeight: 1.45 }}>
+        <div style={{ display: 'flex', gap: 8, marginTop: 12, fontSize: 17, color: C.muted, lineHeight: 1.45 }}>
           <span style={{ color: C.cyan, flex: '0 0 auto' }}>⛓</span>
           <span>Token wagers take two transactions (approve, then create). The contract escrows both stakes and settles on checkmate, resign, or timeout — no middleman.</span>
         </div>
-      </div>
+      </OcModule>
 
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* open matches (contract-derived, per selected chain) */}
-      <div style={{ backgroundImage: C.card, border: `1px solid ${C.line}`, borderRadius: 14, padding: 16 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-          <div style={{ fontSize: 12.5, fontWeight: 800, letterSpacing: '.12em', textTransform: 'uppercase', color: C.ink }}>
-            Open matches · {chainName}
-          </div>
-          <button type="button" onClick={() => { void scanOpenMatches(); }} disabled={openMatches === null} style={ocBtnSecondary}>
-            Refresh
-          </button>
-        </div>
+      <OcModule title={`对局 Open matches · ${chainName}`} right={
+        <button type="button" onClick={() => { void scanOpenMatches(); }} disabled={openMatches === null}
+          style={{ ...ocBtnGhost, color: LCD, padding: '0 4px', fontSize: 16 }}>Refresh</button>
+      }>
         {openMatches === null && (
-          <div style={{ fontSize: 12, color: C.muted2 }}>Scanning the chain for open wagers…</div>
+          <div style={{ fontSize: 18, color: C.muted2 }}>Scanning the chain for open wagers…</div>
         )}
         {openMatches !== null && openMatches.length === 0 && (
-          <div style={{ fontSize: 12, color: C.muted2 }}>
+          <div style={{ fontSize: 18, color: C.muted2 }}>
             {openScanErr ? `Couldn't scan for open matches (${openScanErr}) — try Refresh.`
               : 'No open wagers on this chain right now — create one above and share the code.'}
           </div>
@@ -420,9 +379,9 @@ export const OnchainChessLobby: React.FC<OnchainChessLobbyProps> = ({ onEnterGam
         {openMatches !== null && openMatches.map(({ code, game }) => (
           <div key={code} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 0',
             borderTop: `1px solid ${C.line}` }}>
-            <span style={{ fontFamily: 'ui-monospace, monospace', fontWeight: 700, fontSize: 13, color: C.cyan,
+            <span style={{ fontFamily: FONT, fontSize: 20, color: C.cyan,
               letterSpacing: '.12em', textTransform: 'uppercase' }}>#{codeToString(code as GameCode)}</span>
-            <span style={{ flex: 1, minWidth: 0, fontSize: 12, color: C.ink, whiteSpace: 'nowrap', overflow: 'hidden',
+            <span style={{ flex: 1, minWidth: 0, fontSize: 18, color: C.ink, whiteSpace: 'nowrap', overflow: 'hidden',
               textOverflow: 'ellipsis' }}>
               <b style={{ color: C.gold }}>{stakeLabel(game)}</b>
               <span style={{ color: C.muted2 }}> · {Math.round(game.whiteTime / 60)}m{game.increment > 0 ? `+${game.increment}s` : ''} · by {game.white.slice(0, 6)}…{game.white.slice(-4)}</span>
@@ -432,26 +391,25 @@ export const OnchainChessLobby: React.FC<OnchainChessLobbyProps> = ({ onEnterGam
             </button>
           </div>
         ))}
-      </div>
+      </OcModule>
 
       {/* open by code */}
-      <div style={{ backgroundImage: C.card, border: `1px solid ${C.line}`, borderRadius: 14, padding: 16 }}>
-        <div style={{ fontSize: 12.5, fontWeight: 800, letterSpacing: '.12em', textTransform: 'uppercase', marginBottom: 10, color: C.ink }}>
-          Open a game by code
-        </div>
+      <OcModule title="代码 Open a game by code">
         <div style={{ display: 'flex', gap: 8 }}>
           <input value={joinCode} maxLength={6} onChange={(e) => setJoinCode(e.target.value)} placeholder="ENTER CODE"
-            style={{ flex: 1, minWidth: 0, backgroundImage: C.inset, border: `1px solid ${C.line}`, borderRadius: 10,
-              color: C.ink, fontFamily: 'ui-monospace, monospace', fontSize: 15, letterSpacing: '.25em',
-              textAlign: 'center', textTransform: 'uppercase', padding: '11px', outline: 'none' }} />
+            style={{ flex: 1, minWidth: 0, backgroundImage: C.inset, border: `2px solid ${C.line2}`, borderRadius: 0,
+              color: C.ink, fontFamily: FONT, fontSize: 24, letterSpacing: '.3em', lineHeight: 1,
+              textAlign: 'center', textTransform: 'uppercase', padding: '6px', outline: 'none' }} />
           <button type="button" onClick={open} disabled={busy} style={ocBtnSecondary}>Open</button>
         </div>
-        <div style={{ fontSize: 11.5, color: C.muted2, marginTop: 8 }}>Join to play, or open any code to spectate a live match.</div>
+        <div style={{ fontSize: 17, color: C.muted2, marginTop: 8 }}>Join to play, or open any code to spectate a live match.</div>
+      </OcModule>
+      </div>
       </div>
 
       {err && (
-        <div style={{ color: '#ff9d94', fontSize: 12, backgroundImage: solid('rgba(232,86,74,.10)'),
-          border: '1px solid rgba(232,86,74,.35)', borderRadius: 10, padding: '9px 12px' }}>
+        <div style={{ color: LCD_ACCENT, fontSize: 18, backgroundImage: 'none',
+          border: `2px solid ${LCD_ACCENT}`, padding: '8px 12px' }}>
           {err}
         </div>
       )}
@@ -459,8 +417,8 @@ export const OnchainChessLobby: React.FC<OnchainChessLobbyProps> = ({ onEnterGam
       {/* practice */}
       <button type="button" onClick={onPlayDemo} style={{
         display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 12,
-        border: `1px dashed ${C.line}`, borderRadius: 12, cursor: 'pointer',
-        backgroundImage: solid('rgba(63,224,214,.03)'), color: C.muted, fontSize: 12, fontWeight: 600,
+        border: `2px dashed ${LCD_DARK}`, borderRadius: 0, cursor: 'pointer', fontFamily: FONT, letterSpacing: '.06em', textTransform: 'uppercase',
+        backgroundImage: 'none', color: C.ink, fontSize: 18,
       }}>
         ▶ <span>Try the local sandbox — no wallet, no wager</span>
       </button>
@@ -469,14 +427,14 @@ export const OnchainChessLobby: React.FC<OnchainChessLobbyProps> = ({ onEnterGam
 };
 
 const timeSubLabel: React.CSSProperties = {
-  fontFamily: 'ui-monospace, monospace', fontSize: 9.5, letterSpacing: '.08em', textTransform: 'uppercase',
+  fontFamily: FONT, fontSize: 15, letterSpacing: '.08em', textTransform: 'uppercase',
   color: C.muted2, marginBottom: 5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
 };
 const timeInputBox: React.CSSProperties = {
-  display: 'flex', alignItems: 'center', backgroundImage: C.inset, border: `1px solid ${C.line}`,
-  borderRadius: 10, padding: '9px 11px',
+  display: 'flex', alignItems: 'center', backgroundImage: C.inset, border: `2px solid ${C.line2}`,
+  borderRadius: 0, padding: '3px 10px',
 };
 const timeInput: React.CSSProperties = {
   flex: 1, minWidth: 0, width: '100%', background: 'transparent', border: 0, outline: 'none',
-  color: C.ink, fontFamily: 'ui-monospace, monospace', fontSize: 15, fontWeight: 700,
+  color: C.ink, fontFamily: FONT, fontSize: 24, lineHeight: 1.1,
 };

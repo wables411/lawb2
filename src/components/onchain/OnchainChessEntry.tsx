@@ -14,13 +14,10 @@ export const OnchainChessEntry: React.FC = () => {
   const [view, setView] = useState<View>({ kind: 'lobby' });
 
   return (
-    // Own scroll region: the parent .chess-content-simple is overflow:hidden with a
-    // bounded height, so this must be flex:1 + min-height:0 + overflow-y:auto or the
-    // (tall) lobby gets clipped with no way to reach the open-games / sandbox below.
+    // Lives inside the handheld's LCD (.lc-lcd in ChessPage), which is the scroll region.
     <div style={{
-      flex: '1 1 auto', minHeight: 0, width: '100%', boxSizing: 'border-box', overflowY: 'auto', overflowX: 'hidden',
+      width: '100%', boxSizing: 'border-box',
       display: 'flex', flexDirection: 'column', alignItems: 'center',
-      padding: '12px 12px 32px', WebkitOverflowScrolling: 'touch',
     }}>
       {view.kind === 'game' ? (
         <OnchainChessGame code={view.code} onLeave={() => setView({ kind: 'lobby' })} />

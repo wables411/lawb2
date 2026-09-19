@@ -31,7 +31,7 @@ import { OnchainChessBoard } from './OnchainChessBoard';
 import { OnchainChessSidebar } from './OnchainChessSidebar';
 import { OnchainChessResult, type GameOutcome } from './OnchainChessResult';
 import { useChessPieceSet } from '../../contexts/ChessPieceSetContext';
-import { oc, solid, ocBtnPrimary, ocBtnSecondary, ocBtnGhost, ocBtnDanger, OcArenaHeader, OcPill } from './onchainUi';
+import { oc, solid, ocBtnPrimary, ocBtnSecondary, ocBtnGhost, ocBtnDanger, OcArenaHeader, OcPill, OcModule, FONT, LCD, LCD_DARK, LCD_ACCENT } from './onchainUi';
 
 const Popup = lazy(() => import('../Popup'));
 const PlayerProfile = lazy(() => import('../PlayerProfile').then((m) => ({ default: m.PlayerProfile })));
@@ -488,7 +488,7 @@ export const OnchainChessGame: React.FC<OnchainChessGameProps> = ({ code, onLeav
     return (
       <div style={panel}>
         <OcArenaHeader />
-        <div style={{ color: oc.muted, fontSize: 13 }}>On-chain chess isn't deployed on the connected network.</div>
+        <div style={{ color: oc.muted, fontSize: 20 }}>On-chain chess isn't deployed on the connected network.</div>
         <button style={ocBtnSecondary} onClick={onLeave}>Back</button>
       </div>
     );
@@ -500,7 +500,7 @@ export const OnchainChessGame: React.FC<OnchainChessGameProps> = ({ code, onLeav
     return (
       <div style={panel}>
         <OcArenaHeader />
-        <div style={{ color: oc.muted, fontSize: 13 }}>
+        <div style={{ color: oc.muted, fontSize: 20 }}>
           {notFoundRetries < NOT_FOUND_MAX_RETRIES
             ? <>Looking for game <b style={{ color: oc.ink }}>{codeToString(code)}</b>…</>
             : <>No game found for code <b style={{ color: oc.ink }}>{codeToString(code)}</b>.</>}
@@ -543,15 +543,15 @@ export const OnchainChessGame: React.FC<OnchainChessGameProps> = ({ code, onLeav
 
   return (
     <div style={panel}>
-      <OcArenaHeader right={<OcPill tone={isFinished ? 'gold' : 'cyan'}>#{codeToString(code)}</OcPill>} />
+      <OcArenaHeader title={`Match #${codeToString(code)}`}
+        right={<OcPill tone={isFinished ? 'gold' : 'cyan'}>{isFinished ? 'Finished' : isActive ? 'Live' : 'Open'}</OcPill>} />
 
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', justifyContent: 'center', alignItems: 'flex-start' }}>
         {/* board column with player cards top + bottom */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: 'min(92vw, 480px)' }}>
           <PlayerCard {...dataFor(topSide)} avatar={kingImg(topSide)} />
 
-          <div style={{ backgroundImage: 'linear-gradient(#0c1728, #0a1220)', border: `1px solid ${oc.line2}`,
-            borderRadius: 16, padding: 12, boxShadow: '0 24px 60px rgba(0,0,0,.5)' }}>
+          <div style={{ backgroundImage: 'none', border: `3px solid ${oc.line2}`, padding: 6 }}>
             <OnchainChessBoard
               board={board}
               orientation={orientation}
@@ -567,22 +567,22 @@ export const OnchainChessGame: React.FC<OnchainChessGameProps> = ({ code, onLeav
 
           <PlayerCard {...dataFor(bottomSide)} avatar={kingImg(bottomSide)} />
 
-          <div style={{ minHeight: 20, textAlign: 'center', fontSize: 13, fontWeight: 700,
+          <div style={{ minHeight: 20, textAlign: 'center', fontSize: 20,
             color: myTurn ? oc.cyan : oc.muted }}>
             {statusText}{busy && ' · submitting…'}
             {busy && (
-              <button style={{ ...ocBtnGhost, marginLeft: 8, padding: '3px 9px', fontSize: 11 }}
+              <button style={{ ...ocBtnGhost, marginLeft: 8, padding: '3px 9px', fontSize: 16 }}
                 onClick={stopWaiting}>stop waiting</button>
             )}
           </div>
           {err && (
-            <div style={{ color: '#ff9d94', fontSize: 12, backgroundImage: solid('rgba(232,86,74,.10)'),
-              border: '1px solid rgba(232,86,74,.35)', borderRadius: 10, padding: '9px 12px' }}>{err}</div>
+            <div style={{ color: LCD_ACCENT, fontSize: 18, backgroundImage: 'none',
+              border: `2px solid ${LCD_ACCENT}`, padding: '8px 12px' }}>{err}</div>
           )}
 
           {pendingPromo && (
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' }}>
-              <span style={{ color: oc.muted, fontSize: 12 }}>Promote to:</span>
+              <span style={{ color: oc.muted, fontSize: 18 }}>Promote to:</span>
               {(['q', 'r', 'b', 'n'] as const).map((p) => (
                 <button key={p} style={ocBtnSecondary} disabled={busy}
                   onClick={() => submitMove(pendingPromo.from, pendingPromo.to, PROMO_TYPE[p])}>{p.toUpperCase()}</button>
@@ -594,18 +594,18 @@ export const OnchainChessGame: React.FC<OnchainChessGameProps> = ({ code, onLeav
           {isPlayer && (isOpen || isActive) && (
             <div style={{
               display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap',
-              fontSize: 12, color: oc.muted, backgroundImage: solid('rgba(63,224,214,.05)'),
-              border: `1px solid ${sessionFunded ? 'rgba(63,224,214,.35)' : oc.line}`, borderRadius: 10, padding: '8px 12px',
+              fontSize: 18, color: oc.muted, backgroundImage: 'none',
+              border: `2px ${sessionFunded ? 'solid' : 'dashed'} ${oc.line2}`, padding: '8px 12px',
             }}>
               {sessionFunded ? (
                 <>
-                  <span style={{ color: oc.cyan, fontWeight: 700 }}>⚡ popup-free ON</span>
+                  <span style={{ color: oc.cyan }}>⚡ popup-free ON</span>
                   <span>gas left: {sessionBal !== null ? Number(formatEther(sessionBal)).toFixed(5) : '…'} ETH</span>
                   <button style={ocBtnGhost} disabled={sessionBusy} onClick={disablePopupFree}>withdraw & turn off</button>
                 </>
               ) : sessionReady ? (
                 <>
-                  <span style={{ color: '#f2b73c', fontWeight: 700 }}>⚡ popup-free key low on gas</span>
+                  <span style={{ color: oc.gold }}>⚡ popup-free key low on gas</span>
                   <button style={ocBtnSecondary} disabled={sessionBusy} onClick={async () => {
                     if (!sessionKey) return;
                     setSessionBusy(true);
@@ -672,15 +672,12 @@ export const OnchainChessGame: React.FC<OnchainChessGameProps> = ({ code, onLeav
 
         {/* right rail: pot badge + sidebar */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, width: 'min(92vw, 280px)' }}>
-          <div style={{ backgroundImage: solid('rgba(242,183,60,.13)'), border: `1px solid ${oc.goldline}`, borderRadius: 13, padding: '13px 15px' }}>
-            <div style={{ fontFamily: 'ui-monospace, monospace', fontSize: 10, letterSpacing: '.14em', textTransform: 'uppercase', color: oc.muted2, marginBottom: 2 }}>
-              Pot · winner takes all
+          <OcModule title="奖池 Pot · winner takes all">
+            <div style={{ fontFamily: FONT, fontSize: 32, lineHeight: 1, color: oc.gold }}>{potLabel}</div>
+            <div style={{ marginTop: 6, fontSize: 16, color: oc.muted }}>
+              Escrowed on-chain · the contract validates every move
             </div>
-            <div style={{ fontFamily: 'ui-monospace, monospace', fontWeight: 700, fontSize: 19, color: oc.gold }}>{potLabel}</div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 9, fontSize: 11, color: oc.muted }}>
-              <span style={{ color: oc.cyan }}>⛓</span> Escrowed on-chain · contract validates every move
-            </div>
-          </div>
+          </OcModule>
 
           <OnchainChessSidebar
             moves={moves}
@@ -739,38 +736,37 @@ const PlayerCard: React.FC<{
   const name = addr && addr !== zero ? `${addr.slice(0, 6)}…${addr.slice(-4)}` : 'Waiting…';
   return (
     <div style={{
-      display: 'flex', alignItems: 'center', gap: 12, backgroundImage: oc.card,
-      border: `1px solid ${oc.line}`, borderLeft: `3px solid ${accent}`, borderRadius: 13, padding: '9px 12px',
+      display: 'flex', alignItems: 'center', gap: 12, backgroundImage: 'none',
+      border: `2px solid ${oc.line2}`, borderLeft: `6px solid ${accent}`, padding: '6px 10px',
     }}>
-      <div style={{ width: 40, height: 40, borderRadius: 10, backgroundImage: solid('#0b1420'),
-        border: `1px solid ${oc.line2}`, display: 'grid', placeItems: 'center', overflow: 'hidden', flex: '0 0 auto' }}>
+      <div style={{ width: 40, height: 40, backgroundImage: 'none',
+        border: `2px solid ${oc.line2}`, display: 'grid', placeItems: 'center', overflow: 'hidden', flex: '0 0 auto' }}>
         {avatar && <img src={avatar} alt="" style={{ width: '86%', height: '86%', objectFit: 'contain' }} />}
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontWeight: 700, fontSize: 13.5, color: oc.ink, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          {name}{isYou && <span style={{ color: oc.muted2, fontWeight: 400, fontSize: 11 }}> · you</span>}
+        <div style={{ fontSize: 20, color: oc.ink, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          {name}{isYou && <span style={{ color: oc.muted2, fontSize: 16 }}> · you</span>}
         </div>
-        <div style={{ fontFamily: 'ui-monospace, monospace', fontSize: 10.5, color: oc.muted2, letterSpacing: '.06em' }}>
+        <div style={{ fontFamily: FONT, fontSize: 16, color: oc.muted2, letterSpacing: '.06em' }}>
           {side === Side.WHITE ? 'WHITE' : 'BLACK'} · ELO {elo ?? '—'}{globalElo !== undefined ? ` · GLOBAL ${globalElo}` : ''}{turn ? ' · to move' : ''}
         </div>
       </div>
       <div style={{
-        fontFamily: 'ui-monospace, monospace', fontWeight: 700, fontSize: 20, letterSpacing: '.04em',
-        minWidth: 74, textAlign: 'center', padding: '6px 10px', borderRadius: 10,
-        backgroundImage: solid('#0a1322'), border: `1px solid ${turn ? oc.line2 : oc.line}`,
-        color: turn ? oc.cyan : oc.muted2, boxShadow: turn ? '0 0 16px rgba(63,224,214,.15)' : 'none',
+        fontFamily: FONT, fontSize: 30, lineHeight: 1, letterSpacing: '.04em',
+        minWidth: 74, textAlign: 'center', padding: '4px 10px',
+        backgroundImage: turn ? solid(LCD_DARK) : 'none', border: `2px solid ${oc.line2}`,
+        color: turn ? LCD : oc.muted2,
       }}>{fmtClock(clock)}</div>
     </div>
   );
 };
 
 const panel: React.CSSProperties = {
-  display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, padding: 16,
-  fontFamily: "ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif", fontSize: 13, color: oc.ink,
-  backgroundImage: oc.panel, border: `1px solid ${oc.line}`, borderRadius: 16,
-  maxWidth: 800, margin: '0 auto', boxShadow: '0 24px 60px rgba(0,0,0,.4)',
+  display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, padding: 0,
+  fontFamily: FONT, fontSize: 19, color: oc.ink, backgroundImage: 'none',
+  width: '100%', maxWidth: 820, margin: '0 auto', boxSizing: 'border-box',
 };
 const ocInputInline: React.CSSProperties = {
-  backgroundImage: oc.inset, border: `1px solid ${oc.line}`, borderRadius: 9,
-  color: oc.ink, fontFamily: 'ui-monospace, monospace', fontSize: 12, padding: '9px 10px', outline: 'none',
+  backgroundImage: oc.inset, border: `2px solid ${oc.line2}`, borderRadius: 0,
+  color: oc.ink, fontFamily: FONT, fontSize: 18, padding: '9px 10px', outline: 'none',
 };

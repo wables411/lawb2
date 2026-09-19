@@ -1,108 +1,126 @@
-// Shared "deep-sea on-chain arena" design tokens + primitives for the on-chain chess UI.
+// Lawb Chess handheld — shared LCD tokens + primitives for the on-chain chess UI.
 // One source of truth for the lobby, board, sidebar, game screen, and result overlay.
 //
-// Colors/backgrounds are applied INLINE (linear-gradient / explicit color) because the
-// chess page's .lawb-app-dark-mode universal rules force background:#000 / color:#00ff00
-// on any element without an inline background-image or color. Elements carrying an inline
-// background-image are exempted from that override (see ThemeToggle.css), so every surface
-// here sets `backgroundImage` rather than `background`.
+// Grammar (measured 2026-09-18 from mossmossmoss.quest styles.css + remilia.net index css):
+//   LCD screen  #c6d19c, ink #1b3320, mid #587f3e, one accent #7b2a4d (moss --btn)
+//   font        'Jersey 10' pixel face everywhere (moss), Courier fallback
+//   modules     2px solid ink border, inverted header strip (moss .menu-item.on / remilia
+//               module header), 0 radius, no drop shadows on the LCD
+//   selection   inverted (bg ink, text lcd) — never glows
+// Fills are still applied as inline `backgroundImage` (solid()) so the site's dark-mode
+// universal rule (ThemeToggle.css) can never black them out.
 
 import React from 'react';
 
+export const LCD = '#c6d19c';
+export const LCD_DARK = '#1b3320';
+export const LCD_MID = '#587f3e';
+export const LCD_WELL = '#b9c58f';
+export const LCD_ACCENT = '#7b2a4d';
+export const FONT = "'Jersey 10', 'Courier New', Courier, monospace";
+export const MONO = FONT;
+
 export const oc = {
-  panel: 'linear-gradient(180deg, #0e1a2e, #0a1322)',
-  card: 'linear-gradient(180deg, #101d33, #0b1626)',
-  inset: 'linear-gradient(180deg, #081019, #0a1322)',
-  chipOff: 'linear-gradient(180deg, #0e1a2e, #0c1728)',
-  cyan: '#3fe0d6', gold: '#f2b73c', ink: '#dbe6f5', muted: '#8298b8', muted2: '#5f728f',
-  blue: '#4a86e8', red: '#e8564a',
-  line: 'rgba(86,196,214,.18)', line2: 'rgba(86,196,214,.34)',
-  goldline: 'rgba(242,183,60,.42)', redline: 'rgba(232,86,74,.38)',
+  panel: 'none',
+  card: 'none',
+  inset: `linear-gradient(${LCD_WELL}, ${LCD_WELL})`,
+  chipOff: 'none',
+  cyan: LCD_DARK, gold: LCD_ACCENT, ink: LCD_DARK, muted: LCD_MID, muted2: LCD_MID,
+  blue: LCD_DARK, red: LCD_ACCENT,
+  line: LCD_MID, line2: LCD_DARK,
+  goldline: LCD_ACCENT, redline: LCD_ACCENT,
 } as const;
 
 /** A flat fill that still counts as an inline background-image (theme-nuke exempt). */
 export const solid = (c: string): string => `linear-gradient(${c}, ${c})`;
 
-/* ---- buttons ---- */
+const keyFont: React.CSSProperties = {
+  fontFamily: FONT, fontWeight: 400, fontSize: 19, lineHeight: 1.05, letterSpacing: '.08em', textTransform: 'uppercase',
+};
+
+/* ---- buttons: LCD menu rows. Primary = inverted (selected row), secondary = outlined,
+        ghost = underlined link, danger = outlined in the one accent. ---- */
 export const ocBtnPrimary: React.CSSProperties = {
-  border: 0, cursor: 'pointer', borderRadius: 11, padding: '13px 16px',
-  fontWeight: 800, fontSize: 12.5, letterSpacing: '.09em', textTransform: 'uppercase', color: '#04211f',
-  backgroundImage: 'linear-gradient(150deg, #5cf0e4, #25b3a8)', boxShadow: '0 10px 24px rgba(63,224,214,.28)',
+  ...keyFont, border: `2px solid ${LCD_DARK}`, cursor: 'pointer', borderRadius: 0, padding: '6px 14px',
+  color: LCD, backgroundImage: solid(LCD_DARK), boxShadow: 'none',
 };
 export const ocBtnSecondary: React.CSSProperties = {
-  border: `1px solid ${oc.line2}`, cursor: 'pointer', borderRadius: 10, padding: '11px 15px',
-  fontWeight: 700, fontSize: 12, letterSpacing: '.06em', textTransform: 'uppercase', color: oc.cyan,
-  backgroundImage: solid('#12213a'),
+  ...keyFont, border: `2px solid ${LCD_DARK}`, cursor: 'pointer', borderRadius: 0, padding: '6px 14px',
+  color: LCD_DARK, backgroundImage: solid(LCD),
 };
 export const ocBtnGhost: React.CSSProperties = {
-  border: `1px solid ${oc.line}`, cursor: 'pointer', borderRadius: 10, padding: '10px 13px',
-  fontWeight: 700, fontSize: 11.5, letterSpacing: '.05em', textTransform: 'uppercase', color: oc.muted,
-  backgroundImage: oc.chipOff,
+  ...keyFont, border: 0, cursor: 'pointer', borderRadius: 0, padding: '6px 8px', letterSpacing: '.04em',
+  color: LCD_MID, backgroundImage: 'none', backgroundColor: 'transparent', textDecoration: 'underline', textUnderlineOffset: '.12em',
 };
 export const ocBtnDanger: React.CSSProperties = {
-  border: `1px solid ${oc.redline}`, cursor: 'pointer', borderRadius: 10, padding: '10px 13px',
-  fontWeight: 700, fontSize: 11.5, letterSpacing: '.05em', textTransform: 'uppercase', color: oc.red,
-  backgroundImage: solid('rgba(232,86,74,.08)'),
+  ...keyFont, border: `2px solid ${LCD_ACCENT}`, cursor: 'pointer', borderRadius: 0, padding: '6px 14px',
+  color: LCD_ACCENT, backgroundImage: solid(LCD),
 };
 
 export const ocInput = (): React.CSSProperties => ({
-  flex: 1, minWidth: 0, backgroundImage: oc.inset, border: `1px solid ${oc.line}`, borderRadius: 9,
-  color: oc.ink, fontFamily: 'ui-monospace, monospace', fontSize: 12.5, padding: '9px 10px', outline: 'none',
+  flex: 1, minWidth: 0, backgroundImage: oc.inset, border: `2px solid ${LCD_DARK}`, borderRadius: 0,
+  color: LCD_DARK, fontFamily: FONT, fontSize: 19, padding: '6px 9px', outline: 'none',
 });
 
-export const ocChip = (on: boolean, accent: string = oc.line2): React.CSSProperties => ({
-  display: 'inline-flex', alignItems: 'center', gap: 7, padding: '9px 13px', borderRadius: 10,
-  cursor: 'pointer', fontSize: 12.5, fontWeight: 700, letterSpacing: '.02em',
-  color: on ? oc.ink : oc.muted,
-  backgroundImage: on ? solid('rgba(63,224,214,.10)') : oc.chipOff,
-  border: `1px solid ${on ? accent : oc.line}`,
-  boxShadow: on ? `0 0 0 1px ${accent}` : 'none',
+export const ocChip = (on: boolean, accent: string = LCD_DARK): React.CSSProperties => ({
+  ...keyFont, display: 'inline-flex', alignItems: 'center', gap: 7, padding: '4px 10px', borderRadius: 0,
+  cursor: 'pointer', fontSize: 18,
+  color: on ? LCD : LCD_DARK,
+  backgroundImage: on ? solid(accent) : solid(LCD),
+  border: `2px solid ${accent}`,
+  boxShadow: 'none',
 });
 
 /* ---- small components ---- */
 export const FieldLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div style={{ fontFamily: 'ui-monospace, monospace', fontSize: 10, letterSpacing: '.14em',
-    textTransform: 'uppercase', color: oc.muted2, marginBottom: 7 }}>{children}</div>
+  <div style={{ fontFamily: FONT, fontSize: 15, letterSpacing: '.12em',
+    textTransform: 'uppercase', color: LCD_MID, marginBottom: 5 }}>{children}</div>
 );
 
 export const TokenGlyph: React.FC<{ on: boolean; char: string }> = ({ on, char }) => (
-  <span style={{ width: 18, height: 18, borderRadius: '50%', display: 'grid', placeItems: 'center', fontSize: 11,
-    color: on ? '#241701' : oc.cyan,
-    backgroundImage: on ? solid(oc.gold) : solid('rgba(63,224,214,.12)') }}>{char}</span>
+  <span style={{ width: 16, height: 16, display: 'grid', placeItems: 'center', fontSize: 12, fontFamily: FONT,
+    color: on ? LCD_DARK : LCD,
+    backgroundImage: on ? solid(LCD) : solid(LCD_DARK) }}>{char}</span>
 );
 
-/** Branded arena header used by the lobby and game screen. */
-export const OcArenaHeader: React.FC<{ right?: React.ReactNode }> = ({ right }) => (
-  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-    <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
+/** LCD module: 2px ink border with an inverted title strip (remilia module header / moss selected row). */
+export const OcModule: React.FC<{ title: React.ReactNode; right?: React.ReactNode; style?: React.CSSProperties; children: React.ReactNode }> =
+  ({ title, right, style, children }) => (
+    <div style={{ border: `2px solid ${LCD_DARK}`, backgroundImage: 'none', ...style }}>
       <div style={{
-        width: 36, height: 36, borderRadius: 10, display: 'grid', placeItems: 'center', fontSize: 18,
-        backgroundImage: solid('#0c2436'), border: `1px solid ${oc.line2}`, boxShadow: 'inset 0 0 16px rgba(63,224,214,.25)',
-      }}>⛓</div>
-      <div>
-        <div style={{ fontSize: 14, fontWeight: 800, letterSpacing: '.13em', textTransform: 'uppercase', color: oc.ink }}>
-          Lawb <span style={{ color: oc.cyan }}>Chess</span>
-        </div>
-        <div style={{ fontFamily: 'ui-monospace, monospace', fontSize: 10, letterSpacing: '.14em', textTransform: 'uppercase', color: oc.muted2 }}>
-          On-Chain Arena
-        </div>
+        display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+        backgroundImage: solid(LCD_DARK), color: LCD, padding: '3px 10px',
+        fontFamily: FONT, fontSize: 18, letterSpacing: '.1em', textTransform: 'uppercase', lineHeight: 1.1,
+      }}>
+        <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</span>
+        {right}
       </div>
+      <div style={{ padding: 12 }}>{children}</div>
     </div>
-    {right}
+  );
+
+/** LCD screen header: view title + right-side readouts, ruled off like moss .lcd-status. */
+export const OcArenaHeader: React.FC<{ title?: React.ReactNode; right?: React.ReactNode }> = ({ title = 'Lobby', right }) => (
+  <div style={{
+    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap',
+    borderBottom: `2px solid ${LCD_DARK}`, paddingBottom: 6, width: '100%', boxSizing: 'border-box',
+  }}>
+    <div style={{ fontFamily: FONT, fontSize: 28, letterSpacing: '.1em', textTransform: 'uppercase', color: LCD_DARK, lineHeight: 1 }}>
+      ▶ {title}
+    </div>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>{right}</div>
   </div>
 );
 
-/** Rounded network/status pill. `tone` gold = attention, cyan = ok, muted = neutral. */
+/** Bracketed LCD readout. `tone` gold = attention (accent), cyan/muted = ink. */
 export const OcPill: React.FC<{ tone?: 'cyan' | 'gold' | 'muted'; children: React.ReactNode }> = ({ tone = 'muted', children }) => {
-  const dot = tone === 'gold' ? oc.gold : tone === 'cyan' ? oc.cyan : oc.muted2;
-  const border = tone === 'gold' ? oc.goldline : oc.line;
+  const c = tone === 'gold' ? LCD_ACCENT : LCD_DARK;
   return (
     <span style={{
-      display: 'inline-flex', alignItems: 'center', gap: 7, fontFamily: 'ui-monospace, monospace', fontSize: 11,
-      padding: '7px 11px', borderRadius: 999, color: tone === 'gold' ? oc.gold : oc.muted,
-      backgroundImage: solid('#0a1322'), border: `1px solid ${border}`,
+      display: 'inline-flex', alignItems: 'center', gap: 6, fontFamily: FONT, fontSize: 16, letterSpacing: '.08em',
+      textTransform: 'uppercase', padding: '1px 8px', color: c, backgroundImage: solid(LCD), border: `2px solid ${c}`,
     }}>
-      <span style={{ width: 7, height: 7, borderRadius: '50%', backgroundImage: solid(dot), boxShadow: `0 0 8px ${dot}` }} />
+      <span style={{ width: 6, height: 6, backgroundImage: solid(c) }} />
       {children}
     </span>
   );

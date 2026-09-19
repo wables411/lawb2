@@ -11,7 +11,7 @@ import { OnchainChessSidebar } from './OnchainChessSidebar';
 import { OnchainChessResult, type GameOutcome } from './OnchainChessResult';
 import { playChessSound } from '../../utils/chessSounds';
 import type { OnchainMove } from '../../hooks/useOnchainChessMoves';
-import { oc, ocBtnSecondary, ocBtnGhost, OcArenaHeader, OcPill } from './onchainUi';
+import { oc, ocBtnSecondary, ocBtnGhost, OcArenaHeader, OcPill, FONT } from './onchainUi';
 
 function boardFromChess(chess: Chess): (string | null)[][] {
   const raw = chess.board(); // raw[0] = rank 8
@@ -112,14 +112,13 @@ export const OnchainChessDemo: React.FC<{ onLeave: () => void }> = ({ onLeave })
 
   return (
     <div style={panel}>
-      <OcArenaHeader right={<OcPill tone="cyan">Sandbox</OcPill>} />
-      <div style={{ textAlign: 'center', color: oc.muted, fontSize: 12.5 }}>
+      <OcArenaHeader title="Sandbox" right={<OcPill tone="cyan">No wager</OcPill>} />
+      <div style={{ textAlign: 'center', color: oc.muted, fontSize: 19 }}>
         No wallet, no wager — play both sides to try the board.
       </div>
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', justifyContent: 'center', alignItems: 'flex-start' }}>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, width: 'min(92vw, 480px)' }}>
-          <div style={{ backgroundImage: 'linear-gradient(#0c1728, #0a1220)', border: `1px solid ${oc.line2}`,
-            borderRadius: 16, padding: 12, boxShadow: '0 24px 60px rgba(0,0,0,.5)' }}>
+          <div style={{ backgroundImage: 'none', border: `3px solid ${oc.line2}`, padding: 6 }}>
             <OnchainChessBoard
               board={board}
               orientation={orientation}
@@ -132,13 +131,13 @@ export const OnchainChessDemo: React.FC<{ onLeave: () => void }> = ({ onLeave })
               onSquareClick={handleClick}
             />
           </div>
-          <div style={{ minHeight: 20, fontWeight: 700, color: oc.muted }}>{status}</div>
+          <div style={{ minHeight: 20, color: oc.muted }}>{status}</div>
         </div>
         <OnchainChessSidebar moves={moves} />
       </div>
       {pendingPromo && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center' }}>
-          <span style={{ color: oc.muted, fontSize: 12 }}>Promote to:</span>
+          <span style={{ color: oc.muted, fontSize: 18 }}>Promote to:</span>
           {(['q', 'r', 'b', 'n'] as const).map((p) => (
             <button key={p} style={ocBtnSecondary} onClick={() => apply(pendingPromo.from, pendingPromo.to, p)}>{p.toUpperCase()}</button>
           ))}
@@ -155,8 +154,7 @@ export const OnchainChessDemo: React.FC<{ onLeave: () => void }> = ({ onLeave })
 };
 
 const panel: React.CSSProperties = {
-  display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, padding: 16,
-  fontFamily: "ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif", fontSize: 13, color: oc.ink,
-  backgroundImage: oc.panel, border: `1px solid ${oc.line}`, borderRadius: 16,
-  maxWidth: 800, margin: '0 auto', boxShadow: '0 24px 60px rgba(0,0,0,.4)',
+  display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, padding: 0,
+  fontFamily: FONT, fontSize: 19, color: oc.ink, backgroundImage: 'none',
+  width: '100%', maxWidth: 820, margin: '0 auto', boxSizing: 'border-box',
 };

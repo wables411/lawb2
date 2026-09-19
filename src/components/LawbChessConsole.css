@@ -1,0 +1,436 @@
+/* Lawb Chess handheld shell — the /chess page is one device: plastic shell, bezel, LCD
+   screen (all content scrolls inside it), key deck below. Values measured from
+   mossmossmoss.quest styles.css (2026-09-18); module/border grammar from remilia.net. */
+
+.lc-page {
+  --lcd: #c6d19c;
+  --lcd-mid: #587f3e;
+  --lcd-dark: #1b3320;
+  --key: #e4e7e0;
+  --key-dark: #b9bdb4;
+  --key-text: #3a3f38;
+  --key-shadow: #8d928a;
+  --bezel: #0f1211;
+  --bezel-text: #9aa3a6;
+  --plastic: rgba(36, 168, 192, 0.2);
+  --plastic-rim: rgba(200, 245, 255, 0.55);
+  --plastic-deep: rgba(6, 70, 90, 0.45);
+  --font: 'Jersey 10', 'Courier New', Courier, monospace;
+  align-items: center;
+}
+
+.lc-device {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: min(100% - 20px, 1180px);
+  margin: 10px auto 6px;
+  padding: 12px 14px 8px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  border-radius: 24px;
+  background: var(--plastic);
+  -webkit-backdrop-filter: blur(1.5px) saturate(1.25);
+  backdrop-filter: blur(1.5px) saturate(1.25);
+  box-shadow:
+    inset 0 0 0 2px var(--plastic-rim),
+    inset 0 0 40px var(--plastic-deep),
+    0 0 0 2px rgba(8, 40, 50, 0.5),
+    0 18px 40px rgba(0, 0, 0, 0.45);
+}
+
+.lc-bezel {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 7px 12px 12px;
+  background: var(--bezel);
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1.5px #2a2f2e, 0 3px 8px rgba(0, 0, 0, 0.5);
+}
+.lc-bezel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(120deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 35%, transparent 50%);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.lc-bezel-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px 6px;
+  font-family: var(--font);
+  font-size: 15px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--bezel-text);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.lc-bezel-label span { display: inline-flex; align-items: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.lc-led {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 8px;
+  background: #59ff7a;
+  box-shadow: 0 0 6px #59ff7a;
+  flex: 0 0 auto;
+}
+
+.lc-screen {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--lcd);
+  border: 2px solid #050706;
+  box-shadow: inset 0 0 0 2px #2f3a2a, inset 0 0 28px rgba(0, 0, 0, 0.35);
+}
+.lc-screen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.08) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.05) 0 1px, transparent 1px 3px);
+}
+
+.lc-lcd {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 12px 16px 16px;
+  font-family: var(--font);
+  font-size: 19px;
+  line-height: 1.05;
+  color: var(--lcd-dark);
+  font-synthesis: none;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.lc-lcd::-webkit-scrollbar { display: none; }
+.lc-lcd b, .lc-lcd strong, .lc-lcd h1, .lc-lcd h2, .lc-lcd h3, .lc-lcd h4 { font-weight: 400; }
+.lc-lcd button, .lc-lcd input, .lc-lcd select, .lc-lcd textarea { font-family: var(--font); }
+.lc-lcd a { color: inherit; text-decoration: underline; text-underline-offset: 0.12em; }
+
+.lc-status {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  border-top: 2px solid var(--lcd-dark);
+  padding: 4px 14px 5px;
+  font-family: var(--font);
+  font-size: 16px;
+  letter-spacing: 0.04em;
+  color: var(--lcd-dark);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* key deck under the bezel: pill keys with a label beneath, like moss SELECT / START / CONNECT */
+.lc-deck {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 18px;
+  padding: 12px 6px 2px;
+  flex-wrap: wrap;
+}
+.lc-key { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.lc-pill {
+  height: 28px;
+  min-width: 92px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 14px;
+  cursor: pointer;
+  font-family: var(--font);
+  font-size: 15px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--key-text);
+  background: linear-gradient(180deg, #f2f4ef, var(--key-dark));
+  box-shadow: inset 1.5px 1.5px 0 #fff, 0 3px 0 var(--key-shadow);
+  -webkit-tap-highlight-color: transparent;
+}
+.lc-pill:active { transform: translateY(2px); box-shadow: inset 1.5px 1.5px 0 #fff, 0 1px 0 var(--key-shadow); }
+.lc-pill.on {
+  transform: translateY(2px);
+  background: linear-gradient(180deg, #b9ffcf, #3fbf6a);
+  box-shadow: inset 1.5px 1.5px 0 #fff, 0 1px 0 #1f6b3a, 0 0 10px rgba(82, 255, 122, 0.6);
+}
+.lc-pill-label {
+  font-family: var(--font);
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.75);
+  text-shadow: 0 1px 2px rgba(0, 40, 50, 0.6);
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lc-brand {
+  flex: 0 0 auto;
+  text-align: center;
+  padding-top: 5px;
+  font-family: var(--font);
+  font-size: 13px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.75);
+  text-shadow: 0 1px 2px rgba(0, 40, 50, 0.6);
+}
+
+/* ---- practice mode (ChessGame) inside the LCD: same ink, same modules, same keys ----
+   ChessGame.css paints its own ocean background and Win98 chrome with !important at up to
+   (0,5,0) specificity, so these are pinned above it: .chess-page-simple .lc-page .lc-lcd .chess-game. */
+.chess-page-simple .lc-page .lc-lcd .chess-game,
+.chess-page-simple .lc-page .lc-lcd .chess-game.game-active,
+.chess-page-simple .lc-page .lc-lcd .chess-game:not(.lawb-app-dark-mode) {
+  background: transparent !important;
+  background-image: none !important;
+  color: var(--lcd-dark) !important;
+}
+.chess-page-simple .lc-page .lc-lcd .chess-game,
+.chess-page-simple .lc-page .lc-lcd .chess-game *:not(img):not(.piece):not(.square) {
+  font-family: var(--font) !important;
+  font-weight: 400 !important;
+}
+.chess-page-simple .lc-page .lc-lcd .chess-game .game-stable-layout.home-view { padding: 0 0 16px !important; gap: 12px; }
+.chess-page-simple .lc-page .lc-lcd .chess-game .game-mode-panel-streamlined {
+  background: none !important;
+  background-image: none !important;
+  padding: 4px 0 !important;
+  max-width: 900px;
+  color: var(--lcd-dark) !important;
+}
+.chess-page-simple .lc-page .lc-lcd .chess-game .game-mode-panel-streamlined .home-status-card {
+  background: transparent !important;
+  border: 2px solid var(--lcd-dark) !important;
+  border-radius: 0 !important;
+  padding: 6px 10px !important;
+  max-height: none !important;
+}
+.chess-page-simple .lc-page .lc-lcd .chess-game .game-mode-panel-streamlined .home-status-text {
+  color: var(--lcd-dark) !important;
+  font-size: 19px !important;
+  letter-spacing: 0.04em !important;
+}
+.chess-page-simple .lc-page .lc-lcd .chess-game .setup-quick-guide {
+  background: none !important;
+  border: 2px solid var(--lcd-dark) !important;
+  border-radius: 0 !important;
+  color: var(--lcd-dark) !important;
+}
+.chess-page-simple .lc-page .lc-lcd .chess-game .setup-quick-guide h3 {
+  color: var(--lcd-dark) !important;
+  font-size: 22px !important;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.chess-page-simple .lc-page .lc-lcd .chess-game .setup-quick-guide p { color: var(--lcd-mid) !important; font-size: 17px !important; }
+.chess-page-simple .lc-page .lc-lcd .chess-game .setup-guide-btn,
+.chess-page-simple .lc-page .lc-lcd .chess-game .mode-btn-compact,
+.chess-page-simple .lc-page .lc-lcd .chess-game .start-btn-compact,
+.chess-page-simple .lc-page .lc-lcd .chess-game .single-setup-start-btn,
+.chess-page-simple .lc-page .lc-lcd .chess-game .single-setup-back-btn,
+.chess-page-simple .lc-page .lc-lcd .chess-game .single-setup-howto-btn,
+.chess-page-simple .lc-page .lc-lcd .chess-game .single-setup-difficulty-btn,
+.chess-page-simple .lc-page .lc-lcd .chess-game .single-setup-dropdown-btn,
+.chess-page-simple .lc-page .lc-lcd .chess-game .difficulty-btn,
+.chess-page-simple .lc-page .lc-lcd .chess-game .mobile-menu-btn,
+.chess-page-simple .lc-page .lc-lcd .chess-game .game-info-compact button {
+  background: var(--lcd) !important;
+  background-image: none !important;
+  color: var(--lcd-dark) !important;
+  border: 2px solid var(--lcd-dark) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  font-size: 18px !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase;
+  transition: none !important;
+}
+.chess-page-simple .lc-page .lc-lcd .chess-game .mode-btn-compact.selected,
+.chess-page-simple .lc-page .lc-lcd .chess-game .single-setup-difficulty-btn.selected,
+.chess-page-simple .lc-page .lc-lcd .chess-game .difficulty-btn.selected,
+.chess-page-simple .lc-page .lc-lcd .chess-game .start-btn-compact,
+.chess-page-simple .lc-page .lc-lcd .chess-game .single-setup-start-btn,
+.chess-page-simple .lc-page .lc-lcd .chess-game .difficulty-btn.start-btn {
+  background: var(--lcd-dark) !important;
+  color: var(--lcd) !important;
+}
+.chess-page-simple .lc-page .lc-lcd .chess-game .mode-selection-compact { gap: 10px; margin-bottom: 12px; }
+.chess-page-simple .lc-page .lc-lcd .chess-game .help-section-compact,
+.chess-page-simple .lc-page .lc-lcd .chess-game .piece-set-selection-panel,
+.chess-page-simple .lc-page .lc-lcd .chess-game .single-setup-perks,
+.chess-page-simple .lc-page .lc-lcd .chess-game .single-setup-dropdown-menu,
+.chess-page-simple .lc-page .lc-lcd .chess-game .game-info-compact,
+.chess-page-simple .lc-page .lc-lcd .chess-game .move-history-compact,
+.chess-page-simple .lc-page .lc-lcd .chess-game .leaderboard-compact,
+.chess-page-simple .lc-page .lc-lcd .chess-game .mobile-pregame-panel {
+  background: none !important;
+  background-image: none !important;
+  border: 2px solid var(--lcd-dark) !important;
+  border-radius: 0 !important;
+  color: var(--lcd-dark) !important;
+  box-shadow: none !important;
+}
+.chess-page-simple .lc-page .lc-lcd .chess-game .mobile-pregame-panel { border: 0 !important; }
+.chess-page-simple .lc-page .lc-lcd .chess-game .help-section-compact h4,
+.chess-page-simple .lc-page .lc-lcd .chess-game .single-setup-title,
+.chess-page-simple .lc-page .lc-lcd .chess-game .single-setup-perks-title,
+.chess-page-simple .lc-page .lc-lcd .chess-game .single-setup-block h3,
+.chess-page-simple .lc-page .lc-lcd .chess-game .move-history-title,
+.chess-page-simple .lc-page .lc-lcd .chess-game .leaderboard-title {
+  color: var(--lcd-dark) !important;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.chess-page-simple .lc-page .lc-lcd .chess-game .single-setup-title { font-size: 28px !important; }
+.chess-page-simple .lc-page .lc-lcd .chess-game .single-setup-subtitle,
+.chess-page-simple .lc-page .lc-lcd .chess-game .single-setup-perks-note,
+.chess-page-simple .lc-page .lc-lcd .chess-game .help-content,
+.chess-page-simple .lc-page .lc-lcd .chess-game .help-content * { color: var(--lcd-mid) !important; }
+.chess-page-simple .lc-page .lc-lcd .chess-game .single-setup-dropdown-item { color: var(--lcd-dark) !important; }
+.chess-page-simple .lc-page .lc-lcd .chess-game .chess-main-area {
+  height: auto !important;
+  min-height: 0 !important;
+  justify-content: flex-start !important;
+}
+.chess-page-simple .lc-page .lc-lcd .chess-game .chessboard-container {
+  width: min(58vh, 86vw, 560px) !important;
+  height: min(58vh, 86vw, 560px) !important;
+  max-width: min(58vh, 86vw, 560px) !important;
+  max-height: min(58vh, 86vw, 560px) !important;
+  min-width: 240px !important;
+  min-height: 240px !important;
+  border: 3px solid var(--lcd-dark);
+  box-sizing: content-box;
+}
+
+
+/* no leftover frames from ChessGame.css around the practice views */
+.chess-page-simple .lc-page .lc-lcd .chess-game, .chess-page-simple .lc-page .lc-lcd .chess-game .game-stable-layout, .chess-page-simple .lc-page .lc-lcd .chess-game .center-area, .chess-page-simple .lc-page .lc-lcd .chess-game .game-content {
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+/* phone pregame card (ChessGame.css @media 1180 "segmented control", specificity up to (0,7,0)) */
+.chess-page-simple .lc-page .lc-lcd .chess-game.mobile .mobile-pregame-panel {
+  background: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  gap: 10px !important;
+}
+.chess-page-simple .lc-page .lc-lcd .chess-game.mobile .mobile-pregame-panel .home-status-card {
+  border: 2px solid var(--lcd-dark) !important;
+  padding: 6px 10px !important;
+  text-align: center !important;
+}
+.chess-page-simple .lc-page .lc-lcd .chess-game.mobile .mobile-pregame-panel .home-status-text { color: var(--lcd-dark) !important; }
+.chess-page-simple .lc-page .lc-lcd .chess-game.mobile .mobile-pregame-panel .setup-quick-guide-mobile {
+  border: 2px solid var(--lcd-dark) !important;
+  padding: 8px 10px !important;
+}
+.chess-page-simple .lc-page .lc-lcd .chess-game.mobile .mobile-pregame-panel .setup-quick-guide-mobile p { color: var(--lcd-mid) !important; }
+.chess-page-simple .lc-page .lc-lcd .chess-game.mobile .mobile-pregame-panel .setup-quick-guide-mobile .setup-guide-btn {
+  background: var(--lcd) !important;
+  border: 2px solid var(--lcd-dark) !important;
+  border-radius: 0 !important;
+  color: var(--lcd-dark) !important;
+  font-size: 16px !important;
+  letter-spacing: 0.08em !important;
+  padding: 4px 10px !important;
+}
+.chess-page-simple .lc-page .lc-lcd .chess-game.mobile .mobile-pregame-panel .mode-selection-compact.mobile-stack {
+  background: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  gap: 10px !important;
+}
+.chess-page-simple .lc-page .lc-lcd .chess-game.mobile .mobile-pregame-panel .mode-selection-compact.mobile-stack .mode-btn-compact {
+  background: var(--lcd) !important;
+  border: 2px solid var(--lcd-dark) !important;
+  border-radius: 0 !important;
+  color: var(--lcd-dark) !important;
+  font-size: 18px !important;
+  letter-spacing: 0.08em !important;
+  box-shadow: none !important;
+  transition: none !important;
+}
+.chess-page-simple .lc-page .lc-lcd .chess-game.mobile .mobile-pregame-panel .mode-selection-compact.mobile-stack .mode-btn-compact.selected {
+  background: var(--lcd-dark) !important;
+  color: var(--lcd) !important;
+  box-shadow: none !important;
+}
+.chess-page-simple .lc-page .lc-lcd .chess-game.mobile .mobile-pregame-panel .start-btn-compact { border-radius: 0 !important; }
+.chess-page-simple .lc-page .lc-lcd .chess-game.mobile .mobile-pregame-panel .pvp-info {
+  background: none !important;
+  border: 2px solid var(--lcd-dark) !important;
+  border-radius: 0 !important;
+}
+
+
+/* active game: ChessGame.css sizes the board column off the viewport (calc(100vh - 100px),
+   overflow:hidden, flex-basis 0). Inside the LCD the column must size to its content and let
+   the LCD scroll; the board keeps a definite square size. */
+.chess-page-simple .lc-page .lc-lcd .chess-game,
+.chess-page-simple .lc-page .lc-lcd .chess-game.game-active,
+.chess-page-simple .lc-page .lc-lcd .chess-game .game-stable-layout,
+.chess-page-simple .lc-page .lc-lcd .chess-game .game-content,
+.chess-page-simple .lc-page .lc-lcd .chess-game .center-area,
+.chess-page-simple .lc-page .lc-lcd .chess-game .chess-main-area {
+  height: auto !important;
+  max-height: none !important;
+  min-height: 0 !important;
+  flex: 0 0 auto !important;
+  overflow: visible !important;
+}
+.chess-page-simple .lc-page .lc-lcd .chess-game .chessboard-container {
+  flex: 0 0 auto !important;
+  margin: 0 auto !important;
+}
+
+/* ---- phones ---- */
+@media (max-width: 768px) {
+  .lc-device { width: calc(100% - 12px); margin: 6px auto 4px; padding: 8px 8px 6px; border-radius: 16px; }
+  .lc-bezel { padding: 5px 8px 8px; border-radius: 9px; }
+  .lc-bezel-label { font-size: 13px; letter-spacing: 0.16em; }
+  .lc-lcd { padding: 10px 10px 14px; font-size: 18px; }
+  .lc-status { font-size: 14px; padding: 3px 10px 4px; }
+  .lc-deck { gap: 12px; padding: 9px 4px 0; }
+  .lc-pill { height: 30px; min-width: 84px; font-size: 14px; }
+  .lc-brand { padding-top: 4px; font-size: 11px; }
+  .chess-page-simple .lc-page .lc-lcd .chess-game .chessboard-container {
+    box-sizing: border-box !important;
+    width: min(100%, 56vh) !important;
+    height: min(100%, 56vh) !important;
+    max-width: min(100%, 56vh) !important;
+    max-height: min(100%, 56vh) !important;
+  }
+  .chess-page-simple .lc-page .lc-lcd .chess-game .chess-main-area { padding: 0 !important; }
+}

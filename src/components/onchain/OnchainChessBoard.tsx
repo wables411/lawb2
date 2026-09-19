@@ -3,12 +3,12 @@
 
 import React from 'react';
 import { useChessPieceSet } from '../../contexts/ChessPieceSetContext';
-import { oc } from './onchainUi';
+import { oc, LCD, LCD_MID, LCD_DARK, LCD_ACCENT, FONT } from './onchainUi';
 import './onchainChess.css';
 
-// Deep-sea board squares: cool light + steel-blue dark, refined so the lawbster pieces pop.
-const SQ_LIGHT = '#cfe0ef';
-const SQ_DARK = '#5f7ea6';
+// LCD board squares: the two lighter LCD tones (moss --lcd / --lcd-mid); highlights in ink.
+const SQ_LIGHT = LCD;
+const SQ_DARK = LCD_MID;
 
 export interface OnchainChessBoardProps {
   /** decoded board, [rank][file], rank 0 = white's first rank (from decodeOnchainBoard) */
@@ -59,13 +59,12 @@ export const OnchainChessBoard: React.FC<OnchainChessBoardProps> = ({
         // card's padding, so the board overflowed its container and clipped the h-file on phones.
         width: '100%',
         aspectRatio: '1 / 1',
-        border: `1px solid ${oc.line2}`,
-        borderRadius: 8,
+        border: `2px solid ${oc.line2}`,
+        borderRadius: 0,
         overflow: 'hidden',
         boxSizing: 'border-box',
         userSelect: 'none',
         touchAction: 'manipulation',
-        boxShadow: 'inset 0 0 0 1px rgba(0,0,0,.35)',
         // inline background-image keeps the theme-nuke from blanking the board
         backgroundImage: boardImage ? `url(${boardImage})` : `linear-gradient(${SQ_DARK}, ${SQ_DARK})`,
         backgroundSize: '100% 100%',
@@ -84,7 +83,7 @@ export const OnchainChessBoard: React.FC<OnchainChessBoardProps> = ({
           // coordinate labels: files on the visual bottom row, ranks on the visual left column
           const fileLabel = rIdx === 7 ? String.fromCharCode(97 + file) : null;
           const rankLabel = cIdx === 0 ? String(rank + 1) : null;
-          const labelColor = isDark ? 'rgba(233,241,251,.55)' : 'rgba(20,38,60,.5)';
+          const labelColor = isDark ? 'rgba(198,209,156,.75)' : 'rgba(27,51,32,.6)';
           const baseFill = boardImage ? 'transparent' : isDark ? SQ_DARK : SQ_LIGHT;
           return (
             <div
@@ -95,9 +94,9 @@ export const OnchainChessBoard: React.FC<OnchainChessBoardProps> = ({
                 // inline background-image so it survives the theme-nuke; flat fills via linear-gradient
                 backgroundImage: baseFill === 'transparent' ? 'none' : `linear-gradient(${baseFill}, ${baseFill})`,
                 boxShadow: isSelected
-                  ? `inset 0 0 0 3px ${oc.cyan}`
+                  ? `inset 0 0 0 3px ${LCD_DARK}`
                   : isLast
-                    ? 'inset 0 0 0 3px rgba(242,183,60,.85)'
+                    ? `inset 0 0 0 3px ${LCD_ACCENT}`
                     : 'none',
                 cursor: interactive && (piece || isTarget) ? 'pointer' : 'default',
                 display: 'flex',
@@ -106,13 +105,13 @@ export const OnchainChessBoard: React.FC<OnchainChessBoardProps> = ({
               }}
             >
               {isSelected && (
-                <div style={{ position: 'absolute', inset: 0, backgroundImage: 'linear-gradient(rgba(63,224,214,.22), rgba(63,224,214,.22))', pointerEvents: 'none' }} />
+                <div style={{ position: 'absolute', inset: 0, backgroundImage: 'linear-gradient(rgba(27,51,32,.18), rgba(27,51,32,.18))', pointerEvents: 'none' }} />
               )}
               {fileLabel && (
-                <span style={{ position: 'absolute', right: 3, bottom: 1, fontSize: 9, fontFamily: 'ui-monospace, monospace', color: labelColor, pointerEvents: 'none' }}>{fileLabel}</span>
+                <span style={{ position: 'absolute', right: 3, bottom: 0, fontSize: 12, lineHeight: 1, fontFamily: FONT, color: labelColor, pointerEvents: 'none' }}>{fileLabel}</span>
               )}
               {rankLabel && (
-                <span style={{ position: 'absolute', left: 2, top: 1, fontSize: 9, fontFamily: 'ui-monospace, monospace', color: labelColor, pointerEvents: 'none' }}>{rankLabel}</span>
+                <span style={{ position: 'absolute', left: 2, top: 1, fontSize: 12, lineHeight: 1, fontFamily: FONT, color: labelColor, pointerEvents: 'none' }}>{rankLabel}</span>
               )}
               {img && (
                 <img
@@ -130,9 +129,9 @@ export const OnchainChessBoard: React.FC<OnchainChessBoardProps> = ({
                     width: piece ? '86%' : '30%',
                     height: piece ? '86%' : '30%',
                     borderRadius: '50%',
-                    border: piece ? `3px solid ${oc.cyan}` : 'none',
-                    backgroundImage: piece ? 'none' : 'linear-gradient(rgba(63,224,214,.7), rgba(63,224,214,.7))',
-                    boxShadow: piece ? 'none' : '0 0 8px rgba(63,224,214,.5)',
+                    border: piece ? `3px solid ${LCD_DARK}` : 'none',
+                    backgroundImage: piece ? 'none' : 'linear-gradient(rgba(27,51,32,.65), rgba(27,51,32,.65))',
+                    boxShadow: 'none',
                     pointerEvents: 'none',
                     zIndex: 2,
                   }}

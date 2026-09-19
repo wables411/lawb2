@@ -10,6 +10,7 @@ import { ChessPieceSetProvider } from '../contexts/ChessPieceSetContext';
 import { debugIngest } from '../utils/debugIngest';
 import { ENABLE_ONCHAIN_CHESS } from '../config/lawbChessOnchain';
 import './ChessPageSimple.css';
+import './LawbChessConsole.css';
 
 const ChessPieceInfo = lazy(() => import('./ChessPieceInfo').then(m => ({ default: m.ChessPieceInfo })));
 // Flag-gated on-chain path (lazy so it stays a separate chunk, never in the main bundle).
@@ -124,6 +125,7 @@ const ChessPageConnected: React.FC = () => {
   const handleClose = () => {
     window.location.href = '/';
   };
+  const pvp = ENABLE_ONCHAIN_CHESS && onchainMode;
 
   const walletButton = (
     <div style={{ position: 'relative' }}>
@@ -167,43 +169,64 @@ const ChessPageConnected: React.FC = () => {
             ens: connectionDisplay.ens
           }}
         />
-        <div className="chess-content-simple">
-          {ENABLE_ONCHAIN_CHESS && (
-            <div style={{ display: 'flex', justifyContent: 'center', gap: 6, padding: '10px 8px', flexWrap: 'wrap' }}>
-              {([
-                { on: onchainMode, label: '⛓ PvP wagers (on-chain)', go: () => setOnchainMode(true) },
-                { on: !onchainMode, label: '♟ VS Clawb (practice)', go: () => setOnchainMode(false) },
-              ]).map((t) => (
-                <button
-                  key={t.label}
-                  onClick={t.go}
-                  style={{
-                    padding: '9px 15px', cursor: 'pointer', fontWeight: 700, fontSize: 12.5,
-                    letterSpacing: '.04em', borderRadius: 10, transition: 'all .15s ease',
-                    color: t.on ? '#dbe6f5' : '#8298b8',
-                    backgroundImage: t.on
-                      ? 'linear-gradient(rgba(63,224,214,.10), rgba(63,224,214,.10))'
-                      : 'linear-gradient(#0e1a2e, #0c1728)',
-                    border: `1px solid ${t.on ? 'rgba(86,196,214,.34)' : 'rgba(86,196,214,.18)'}`,
-                    boxShadow: t.on ? '0 0 0 1px rgba(86,196,214,.34)' : 'none',
-                  }}
-                >
-                  {t.label}
-                </button>
-              ))}
+        {/* One device: plastic shell > bezel > LCD screen (everything scrolls inside it) > key deck.
+            Grammar measured from mossmossmoss.quest + remilia.net — see LawbChessConsole.css. */}
+        <div className="chess-content-simple lc-page">
+          <div className="lc-device">
+            <div className="lc-bezel">
+              <div className="lc-bezel-label">
+                <span><i className="lc-led" />Lawb Chess</span>
+                <span>{pvp ? 'PvP · on-chain' : 'Practice · vs Clawb'}</span>
+              </div>
+              <div className="lc-screen">
+                <div className="lc-lcd">
+                  {pvp ? (
+                    <Suspense fallback={<div style={{ padding: 20 }}>Loading on-chain chess…</div>}>
+                      <OnchainChessEntry />
+                    </Suspense>
+                  ) : (
+                    <ChessGame
+                      onClose={handleClose}
+                      isMobile={isMobile}
+                      onOpenPvp={ENABLE_ONCHAIN_CHESS ? () => setOnchainMode(true) : undefined}
+                    />
+                  )}
+                </div>
+                <div className="lc-status">
+                  {pvp
+                    ? (connectionDisplay.connected
+                      ? 'PvP: create a wager or open a code · winner takes the pot'
+                      : 'CONNECT: wallet · then create a wager or open a code')
+                    : 'PRACTICE: vs Clawb · no wallet needed · PvP: on-chain wagers'}
+                </div>
+              </div>
             </div>
-          )}
-          {ENABLE_ONCHAIN_CHESS && onchainMode ? (
-            <Suspense fallback={<div style={{ color: '#eee', padding: 20 }}>Loading on-chain chess…</div>}>
-              <OnchainChessEntry />
-            </Suspense>
-          ) : (
-            <ChessGame
-              onClose={handleClose}
-              isMobile={isMobile}
-              onOpenPvp={ENABLE_ONCHAIN_CHESS ? () => setOnchainMode(true) : undefined}
-            />
-          )}
+            <div className="lc-deck">
+              {ENABLE_ONCHAIN_CHESS && (
+                <div className="lc-key">
+                  <button type="button" className={`lc-pill ${pvp ? 'on' : ''}`} onClick={() => setOnchainMode(true)}>PvP</button>
+                  <span className="lc-pill-label">wagers</span>
+                </div>
+              )}
+              <div className="lc-key">
+                <button type="button" className={`lc-pill ${!pvp ? 'on' : ''}`} onClick={() => setOnchainMode(false)}>Practice</button>
+                <span className="lc-pill-label">vs Clawb</span>
+              </div>
+              <div className="lc-key">
+                <button
+                  type="button"
+                  className={`lc-pill ${connectionDisplay.connected ? 'on' : ''}`}
+                  onClick={() => { void open({ view: connectionDisplay.connected ? 'Account' : 'Connect' }); }}
+                >Connect</button>
+                <span className="lc-pill-label">
+                  {connectionDisplay.connected
+                    ? `${connectionDisplay.address?.slice(0, 6)}…${connectionDisplay.address?.slice(-4)}`
+                    : 'wallet'}
+                </span>
+              </div>
+            </div>
+            <div className="lc-brand">Lawb Chess · LC-01</div>
+          </div>
         </div>
         
         {showChessPieceInfo && (

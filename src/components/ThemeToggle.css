@@ -242,7 +242,7 @@ html:not(.lawb-app-dark-mode) {
 /* CRITICAL FIX: Exclude chessboard-related elements from universal selector */
 /* The :not() selector must exclude ALL chessboard/piece elements and their children */
 /* CRITICAL: Also exclude elements with inline background-image styles */
-.lawb-app-dark-mode *:not(.chessboard):not([class*="chessboard"]):not(.piece):not([class*="piece"]):not(.chessboard-container):not([class*="chessboard-container"]):not(.square):not([class*="square"]):not(.board-row):not([class*="board-row"]):not(.player-profile-stats-overlay):not([class*="player-profile-stats-overlay"]):not(.chess-main-area):not([class*="chess-main-area"]):not([style*="background-image"]):not([style*="backgroundImage"]):not([style*="url"]) {
+.lawb-app-dark-mode *:not(.chessboard):not([class*="chessboard"]):not(.piece):not([class*="piece"]):not(.chessboard-container):not([class*="chessboard-container"]):not(.square):not([class*="square"]):not(.board-row):not([class*="board-row"]):not(.player-profile-stats-overlay):not([class*="player-profile-stats-overlay"]):not(.chess-main-area):not([class*="chess-main-area"]):not([style*="background-image"]):not([style*="backgroundImage"]):not([style*="url"]):not([class*="lc-"]) {
   background-image: none !important;
   background-color: #000000 !important;
 }

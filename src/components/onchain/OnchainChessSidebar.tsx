@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { CHESS_PIECE_SETS } from '../../config/chessPieceSets';
 import { useChessPieceSet } from '../../contexts/ChessPieceSetContext';
 import type { OnchainMove } from '../../hooks/useOnchainChessMoves';
-import { oc, solid } from './onchainUi';
+import { oc, solid, ocBtnSecondary, FONT, LCD, LCD_DARK } from './onchainUi';
 
 type Tab = 'moves' | 'players' | 'pieces';
 
@@ -44,17 +44,17 @@ export const OnchainChessSidebar: React.FC<OnchainChessSidebarProps> = ({ moves,
   return (
     <div style={{
       width: 'min(92vw, 280px)', display: 'flex', flexDirection: 'column', gap: 8,
-      fontFamily: "ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif", color: oc.ink,
+      fontFamily: FONT, color: oc.ink,
     }}>
       {/* tab strip */}
-      <div style={{ display: 'flex', gap: 4, backgroundImage: solid('#0a1322'), border: `1px solid ${oc.line}`, borderRadius: 11, padding: 4 }}>
+      <div style={{ display: 'flex', gap: 0, backgroundImage: 'none', border: `2px solid ${oc.line2}`, padding: 0 }}>
         {tabs.map((t) => {
           const on = tab === t;
           return (
             <button key={t} onClick={() => setTab(t)} style={{
-              flex: 1, border: 0, cursor: 'pointer', borderRadius: 8, padding: '9px 4px',
-              fontSize: 11, fontWeight: 700, letterSpacing: '.05em', textTransform: 'uppercase',
-              color: on ? oc.ink : oc.muted, backgroundImage: on ? solid('#12213a') : 'none',
+              flex: 1, border: 0, cursor: 'pointer', borderRadius: 0, padding: '5px 4px', fontFamily: FONT,
+              fontSize: 17, letterSpacing: '.08em', textTransform: 'uppercase',
+              color: on ? LCD : oc.ink, backgroundImage: on ? solid(LCD_DARK) : 'none',
             }}>
               {t === 'moves' ? 'Moves' : t === 'players' ? 'Players' : 'Pieces'}
             </button>
@@ -63,19 +63,19 @@ export const OnchainChessSidebar: React.FC<OnchainChessSidebarProps> = ({ moves,
       </div>
 
       <div style={{
-        backgroundImage: oc.card, border: `1px solid ${oc.line}`, borderRadius: 13, padding: 8,
+        backgroundImage: 'none', border: `2px solid ${oc.line2}`, borderTop: 0, padding: 8,
         minHeight: 210, maxHeight: 420, overflowY: 'auto',
       }}>
         {tab === 'moves' && (
           rows.length === 0
-            ? <div style={{ color: oc.muted2, fontSize: 12, padding: 6 }}>No moves yet.</div>
+            ? <div style={{ color: oc.muted2, fontSize: 18, padding: 6 }}>No moves yet.</div>
             : (
               <div style={{ display: 'flex', flexDirection: 'column' }}>
                 {rows.map((r) => (
                   <div key={r.n} style={{
-                    display: 'grid', gridTemplateColumns: '26px 1fr 1fr', gap: 4, padding: '5px 8px', borderRadius: 7,
-                    fontFamily: 'ui-monospace, monospace', fontSize: 12.5,
-                    backgroundImage: r.n % 2 ? 'linear-gradient(rgba(255,255,255,.02), rgba(255,255,255,.02))' : 'none',
+                    display: 'grid', gridTemplateColumns: '26px 1fr 1fr', gap: 4, padding: '5px 8px', borderRadius: 0,
+                    fontFamily: FONT, fontSize: 19,
+                    backgroundImage: r.n % 2 ? solid('rgba(27,51,32,.08)') : 'none',
                   }}>
                     <span style={{ color: oc.muted2 }}>{r.n}.</span>
                     <span style={{ color: oc.ink }}>{r.w ?? ''}</span>
@@ -87,31 +87,29 @@ export const OnchainChessSidebar: React.FC<OnchainChessSidebarProps> = ({ moves,
         )}
 
         {tab === 'players' && players && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 12.5 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 19 }}>
             {([['White', players.white, players.eloWhite, oc.blue], ['Black', players.black, players.eloBlack, oc.red]] as const).map(
               ([label, addr, elo, accent]) => (
                 <div key={label} style={{
-                  backgroundImage: solid('#0a1322'), border: `1px solid ${oc.line}`, borderLeft: `3px solid ${accent}`,
-                  borderRadius: 10, padding: '9px 11px',
+                  backgroundImage: 'none', border: `2px solid ${oc.line2}`, borderLeft: `6px solid ${accent}`,
+                  padding: '6px 10px',
                 }}>
-                  <div style={{ fontWeight: 700, color: oc.ink }}>{label}<span style={{ color: oc.muted2, fontWeight: 400 }}>{youTag(addr)}</span></div>
-                  <div style={{ fontFamily: 'ui-monospace, monospace', fontSize: 11, color: oc.muted, marginTop: 2 }}>
+                  <div style={{ color: oc.ink }}>{label}<span style={{ color: oc.muted2 }}>{youTag(addr)}</span></div>
+                  <div style={{ fontFamily: FONT, fontSize: 16, color: oc.muted, marginTop: 2 }}>
                     {short(addr)} · ELO {elo ?? '—'}
                   </div>
                   {onViewProfile && addr !== ZERO && (
-                    <button onClick={() => onViewProfile(addr)} style={{
-                      marginTop: 6, border: `1px solid ${oc.line2}`, cursor: 'pointer', borderRadius: 8, padding: '5px 10px',
-                      fontSize: 10.5, fontWeight: 700, letterSpacing: '.05em', textTransform: 'uppercase',
-                      color: oc.cyan, backgroundImage: solid('#12213a'),
-                    }}>View Lawb ID</button>
+                    <button onClick={() => onViewProfile(addr)} style={{ ...ocBtnSecondary, marginTop: 6, padding: '2px 8px', fontSize: 16 }}>
+                      View Lawb ID
+                    </button>
                   )}
                 </div>
               ),
             )}
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'ui-monospace, monospace', fontSize: 11.5, color: oc.muted }}>
-              <span style={{ color: oc.muted2 }}>WAGER</span><span style={{ color: oc.gold, fontWeight: 700 }}>{players.wagerLabel}</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: FONT, fontSize: 17, color: oc.muted }}>
+              <span style={{ color: oc.muted2 }}>WAGER</span><span style={{ color: oc.gold }}>{players.wagerLabel}</span>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'ui-monospace, monospace', fontSize: 11.5, color: oc.muted }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: FONT, fontSize: 17, color: oc.muted }}>
               <span style={{ color: oc.muted2 }}>STATUS</span><span>{players.statusText}</span>
             </div>
           </div>
@@ -123,14 +121,14 @@ export const OnchainChessSidebar: React.FC<OnchainChessSidebarProps> = ({ moves,
               const on = currentPieceSet.id === s.id;
               return (
                 <button key={s.id} onClick={() => setCurrentPieceSet(s)} style={{
-                  border: `1px solid ${on ? oc.line2 : oc.line}`, cursor: 'pointer', borderRadius: 9, padding: '9px 11px',
-                  textAlign: 'left', fontSize: 12.5, fontWeight: 600,
-                  color: on ? oc.ink : oc.muted,
-                  backgroundImage: on ? solid('rgba(63,224,214,.10)') : solid('#0a1322'),
+                  border: `2px solid ${oc.line2}`, cursor: 'pointer', borderRadius: 0, padding: '5px 10px', fontFamily: FONT,
+                  textAlign: 'left', fontSize: 18, letterSpacing: '.04em',
+                  color: on ? LCD : oc.ink,
+                  backgroundImage: on ? solid(LCD_DARK) : 'none',
                 }}>{s.name}</button>
               );
             })}
-            <div style={{ color: oc.muted2, fontSize: 11 }}>More sets unlock with NFT holdings (coming).</div>
+            <div style={{ color: oc.muted2, fontSize: 16 }}>More sets unlock with NFT holdings (coming).</div>
           </div>
         )}
       </div>
