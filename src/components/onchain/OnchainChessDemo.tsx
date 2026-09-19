@@ -117,7 +117,7 @@ export const OnchainChessDemo: React.FC<{ onLeave: () => void }> = ({ onLeave })
         No wallet, no wager — play both sides to try the board.
       </div>
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', justifyContent: 'center', alignItems: 'flex-start' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, width: 'min(92vw, 480px)' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, width: 'min(92vw, 480px, var(--lc-demo-board-max, 480px))' }}>
           <div style={{ backgroundImage: 'none', border: `3px solid ${oc.line2}`, padding: 6 }}>
             <OnchainChessBoard
               board={board}

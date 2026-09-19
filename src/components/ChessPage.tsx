@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { ChessGame } from './ChessGame';
 import LinuxNavBar from './LinuxNavBar';
 import { useAccount } from 'wagmi';
@@ -128,6 +128,30 @@ const ChessPageConnected: React.FC = () => {
   };
   const pvp = ENABLE_ONCHAIN_CHESS && onchainMode;
 
+  // Nothing on the LCD may scroll. Views size themselves to the screen with container units;
+  // this is the backstop: if a view is still taller than the screen, zoom it down to fit.
+  // offsetHeight is in the element's own (unzoomed) px, so the measurement is stable.
+  const lcdRef = useRef<HTMLDivElement>(null);
+  const fitRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const lcd = lcdRef.current;
+    const fit = fitRef.current;
+    if (!lcd || !fit) return;
+    // a short interval, not requestAnimationFrame: rAF is paused in hidden tabs/panes and a
+    // view can change while hidden; two layout reads every 200ms cost nothing
+    const tick = () => {
+      const cs = getComputedStyle(lcd);
+      const avail = lcd.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 6;
+      const need = fit.offsetHeight;
+      const z = need > avail && need > 0 ? Math.max(0.5, avail / need) : 1;
+      const next = z === 1 ? '' : z.toFixed(3);
+      if (fit.style.zoom !== next) fit.style.zoom = next;
+    };
+    tick();
+    const id = window.setInterval(tick, 200);
+    return () => window.clearInterval(id);
+  }, [pvp]);
+
   const walletButton = (
     <div style={{ position: 'relative' }}>
       <div 
@@ -183,7 +207,8 @@ const ChessPageConnected: React.FC = () => {
                 <span>{pvp ? 'PvP · on-chain' : 'Practice · vs Clawb'}</span>
               </div>
               <div className="lc-screen">
-                <div className="lc-lcd">
+                <div className="lc-lcd" ref={lcdRef}>
+                  <div className="lc-fit" ref={fitRef}>
                   {pvp ? (
                     <Suspense fallback={<div style={{ padding: 20 }}>Loading on-chain chess…</div>}>
                       <OnchainChessEntry />
@@ -195,6 +220,7 @@ const ChessPageConnected: React.FC = () => {
                       onOpenPvp={ENABLE_ONCHAIN_CHESS ? () => setOnchainMode(true) : undefined}
                     />
                   )}
+                  </div>
                 </div>
                 <div className="lc-status">
                   {pvp

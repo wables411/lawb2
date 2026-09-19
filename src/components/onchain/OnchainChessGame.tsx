@@ -548,7 +548,7 @@ export const OnchainChessGame: React.FC<OnchainChessGameProps> = ({ code, onLeav
 
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', justifyContent: 'center', alignItems: 'flex-start' }}>
         {/* board column with player cards top + bottom */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: 'min(92vw, 480px)' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: 'min(92vw, 480px, var(--lc-board-max, 480px))' }}>
           <PlayerCard {...dataFor(topSide)} avatar={kingImg(topSide)} />
 
           <div style={{ backgroundImage: 'none', border: `3px solid ${oc.line2}`, padding: 6 }}>

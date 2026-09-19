@@ -112,7 +112,14 @@
   background: var(--lcd);
   border: 2px solid #050706;
   box-shadow: inset 0 0 0 2px #2f3a2a, inset 0 0 28px rgba(0, 0, 0, 0.35);
+  /* the screen is the size container every board measures itself against */
+  container-type: size;
+  /* PvP match column = board + two player cards + status + action row */
+  --lc-board-max: calc(100cqh - 300px);
+  /* sandbox column = board + note + status + action row */
+  --lc-demo-board-max: calc(100cqh - 190px);
 }
+.lc-fit { width: 100%; flex: 0 0 auto; }
 .lc-screen::after {
   content: '';
   position: absolute;
@@ -129,8 +136,9 @@
   z-index: 1;
   flex: 1 1 auto;
   min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
+  /* nothing scrolls, ever: each view sizes itself to the screen (container units below) and
+     ChessPage's fit hook zooms a view down if it would still not fit */
+  overflow: hidden;
   padding: 12px 16px 16px;
   font-family: var(--font);
   font-size: 19px;
@@ -339,10 +347,10 @@
   justify-content: flex-start !important;
 }
 .chess-page-simple .lc-page .lc-lcd .chess-game .chessboard-container {
-  width: min(55vh, 86vw, 560px) !important;
-  height: min(55vh, 86vw, 560px) !important;
-  max-width: min(55vh, 86vw, 560px) !important;
-  max-height: min(55vh, 86vw, 560px) !important;
+  width: min(calc(100cqh - 130px), calc(100cqw - 40px), 560px) !important;
+  height: min(calc(100cqh - 130px), calc(100cqw - 40px), 560px) !important;
+  max-width: min(calc(100cqh - 130px), calc(100cqw - 40px), 560px) !important;
+  max-height: min(calc(100cqh - 130px), calc(100cqw - 40px), 560px) !important;
   min-width: 240px !important;
   min-height: 240px !important;
   border: 3px solid var(--lcd-dark);
@@ -461,12 +469,30 @@
 .chess-page-simple .lc-page .lc-lcd .chess-game .single-setup-dropdown-item.locked { color: var(--lcd-mid) !important; background: none !important; }
 .chess-page-simple .lc-page .lc-lcd .chess-game .single-setup-dropdown-btn { text-align: center !important; }
 
+/* practice home: the inline full how-to + chessboards gif made it 1000px tall; the
+   "Open Full How To" button still opens the guide */
+.chess-page-simple .lc-page .lc-lcd .chess-game .help-section-compact.visible-howto-panel,
+.chess-page-simple .lc-page .lc-lcd .chess-game img[src$="chessboards.gif"] { display: none !important; }
+
+/* phone home view: ChessGame.css pins .game-stable-layout.home-view.mobile to a viewport
+   min-height at (0,6,0) — inside the LCD it must size to its content */
+.chess-page-simple .lc-page .lc-lcd .chess-game.mobile .game-stable-layout.home-view.mobile,
+.chess-page-simple .lc-page .lc-lcd .chess-game.mobile .game-stable-layout.mobile-layout,
+.chess-page-simple .lc-page .lc-lcd .chess-game.mobile .game-stable-layout.setup-view,
+.chess-page-simple .lc-page .lc-lcd .chess-game.mobile .mobile-pregame-panel {
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+}
+
 /* ---- phones ---- */
 @media (max-width: 768px) {
-  /* moss portrait device: 66:100, width from the viewport height (minus the taskbar) */
+  /* phones: the device takes the height the taskbar leaves (a 66:100 device would give the
+     board a 360px screen); still centered on the background, still no page scroll */
   .lc-device {
-    aspect-ratio: 66 / 100;
-    width: min(94vw, calc((100dvh - 50px - env(safe-area-inset-bottom, 0px) - 2vh) * 0.66));
+    aspect-ratio: auto;
+    width: 94vw;
+    height: calc(100dvh - 50px - env(safe-area-inset-bottom, 0px) - 2vh);
     margin: auto;
     padding: 8px 8px 6px;
     border-radius: 16px;
@@ -480,10 +506,10 @@
   .lc-brand { padding-top: 4px; font-size: 11px; }
   .chess-page-simple .lc-page .lc-lcd .chess-game .chessboard-container {
     box-sizing: border-box !important;
-    width: min(100%, 56vh) !important;
-    height: min(100%, 56vh) !important;
-    max-width: min(100%, 56vh) !important;
-    max-height: min(100%, 56vh) !important;
+    width: min(calc(100cqw - 24px), calc(100cqh - 130px)) !important;
+    height: min(calc(100cqw - 24px), calc(100cqh - 130px)) !important;
+    max-width: min(calc(100cqw - 24px), calc(100cqh - 130px)) !important;
+    max-height: min(calc(100cqw - 24px), calc(100cqh - 130px)) !important;
   }
   .chess-page-simple .lc-page .lc-lcd .chess-game .chess-main-area { padding: 0 !important; }
 }

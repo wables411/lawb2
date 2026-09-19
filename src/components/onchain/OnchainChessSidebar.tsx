@@ -64,7 +64,7 @@ export const OnchainChessSidebar: React.FC<OnchainChessSidebarProps> = ({ moves,
 
       <div style={{
         backgroundImage: 'none', border: `2px solid ${oc.line2}`, borderTop: 0, padding: 8,
-        minHeight: 210, maxHeight: 420, overflowY: 'auto',
+        minHeight: 120, maxHeight: 'min(420px, 36vh)', overflowY: 'auto',
       }}>
         {tab === 'moves' && (
           rows.length === 0
