@@ -47,7 +47,7 @@ const useStyles = createUseStyles({
     padding: '0.75rem 0',
     border: 'none',
     textAlign: 'center',
-    marginBottom: '1.5rem',
+    marginBottom: '0.75rem',
   },
   title: {
     margin: 0,
@@ -58,12 +58,14 @@ const useStyles = createUseStyles({
     textShadow: '1px 1px 0 #000',
     textTransform: 'uppercase',
   },
+  // Home screen must never scroll (owner directive 2026-09-18): 3 columns of
+  // 48px icons fit 13 items above the 56px taskbar on a 375×667 screen.
   iconGrid: {
     display: 'grid',
-    gridTemplateColumns: '1fr 1fr',
-    gap: '1.5rem',
-    marginBottom: '80px', // space for bottom taskbar
-    padding: '0 1rem',
+    gridTemplateColumns: '1fr 1fr 1fr',
+    gap: '0.9rem 0.5rem',
+    marginBottom: '64px', // space for bottom taskbar
+    padding: '0 0.75rem',
     justifyContent: 'center',
     alignItems: 'start',
   },
@@ -71,12 +73,14 @@ const useStyles = createUseStyles({
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
-    gap: '0.5rem',
+    gap: '0.35rem',
     cursor: 'pointer',
     textAlign: 'center',
+    fontSize: '0.72rem',
+    lineHeight: 1.2,
     '& img': {
-      width: '64px',
-      height: '64px',
+      width: '48px',
+      height: '48px',
     },
     '& span': {
       display: 'block',
