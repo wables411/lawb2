@@ -11,6 +11,7 @@ import { debugIngest } from '../utils/debugIngest';
 import { ENABLE_ONCHAIN_CHESS } from '../config/lawbChessOnchain';
 import './ChessPageSimple.css';
 import './LawbChessConsole.css';
+import HalftoneBackground from './HalftoneBackground';
 
 const ChessPieceInfo = lazy(() => import('./ChessPieceInfo').then(m => ({ default: m.ChessPieceInfo })));
 // Flag-gated on-chain path (lazy so it stays a separate chunk, never in the main bundle).
@@ -161,6 +162,9 @@ const ChessPageConnected: React.FC = () => {
   return (
     <ChessPieceSetProvider>
       <div className={`chess-page-simple ${isMobile ? 'mobile' : 'desktop'}`}>
+        {/* moss/remilia background config: halftone shader over one photo + drifting plus texture */}
+        <HalftoneBackground src="/assets/background.webp" />
+        <div className="lc-pluses" aria-hidden="true" />
         <LinuxNavBar
           walletButton={walletButton}
           connectionStatus={{

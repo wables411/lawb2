@@ -255,19 +255,14 @@ body.chess-route #root {
   }
 }
 
-/* Page shell — the animated lawb background (owner 2026-07-23: restore it; the Jan/Apr
-   Linux-shell revamps had painted a flat gradient over it). A translucent dark wash keeps
-   the arena/practice panels readable on top of the animation. */
+/* Page shell — the lawb background photo is painted by HalftoneBackground (moss/remilia
+   halftone shader, ChessPage.tsx); this flat ground only shows before the image loads. */
 .chess-page-simple {
-  background:
-    linear-gradient(rgba(11, 18, 10, 0.55), rgba(11, 18, 10, 0.55)),
-    url('/assets/background.webp') center center / cover no-repeat fixed;
+  background: #0b120a;
 }
 
 .lawb-app-light-mode .chess-page-simple {
-  background:
-    linear-gradient(rgba(240, 246, 255, 0.35), rgba(240, 246, 255, 0.35)),
-    url('/assets/background.webp') center center / cover no-repeat fixed;
+  background: #0b120a;
 }
 
 /* ============================================
