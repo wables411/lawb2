@@ -62,11 +62,12 @@ const viteRpc = (key: string): string | undefined => {
 function mainnetFallbackTransport() {
   const urls = [
     viteRpc('VITE_MAINNET_RPC_URL'),
-    // publicnode first: rpc.ankr.com now rejects keyless requests (401 "Unauthorized"),
-    // so every mainnet read was paying a failed round-trip before the blockscout fallback.
+    // Order matters: blockscout serves eth_getLogs (the /chess open-matches feed);
+    // publicnode answers plain reads but 403s getLogs from browsers; rpc.ankr.com
+    // rejects keyless requests outright (401). Verified live 2026-09-18.
+    'https://eth.blockscout.com/api/eth-rpc',
     'https://ethereum-rpc.publicnode.com',
     'https://rpc.ankr.com/eth',
-    'https://eth.blockscout.com/api/eth-rpc',
     // NB: eth.llamarpc.com removed — it rejects browser requests with a CORS
     // preflight failure, spamming the console with net::ERR_FAILED on every call.
   ].filter(Boolean) as string[];
