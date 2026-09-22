@@ -19,6 +19,7 @@ import { useConnectionDisplay } from '../hooks/useConnectionDisplay';
 import { useMultiChainBalances } from '../hooks/useMultiChainBalances';
 import { useAppKitSafe } from '../hooks/useAppKitSafe';
 import { getDisplayName } from '../utils/displayName';
+import { retryImageThroughProxy } from '../utils/imageProxy';
 import { ipfsToHttp } from '../utils/ipfs';
 import RemiliaNetSection from './RemiliaNetSection';
 import NftxSection from './NftxSection';
@@ -1189,11 +1190,9 @@ export const PlayerProfile: React.FC<PlayerProfileProps> = ({ isMobile = false, 
           src={profileImageUrl}
           alt="Profile"
           onError={(e) => {
-            if (typeof window !== 'undefined' && window.console) {
-              window.console.error('[PROFILE] Failed to load profile picture:', profileImageUrl);
-            }
-            // Fallback to default
-            e.currentTarget.src = '/images/sticker4.png';
+            // Some gateways send Cross-Origin-Resource-Policy: same-origin, which blocks the
+            // <img> outright. Retry once through our own proxy before giving up.
+            retryImageThroughProxy(e.currentTarget, profileImageUrl, '/images/sticker4.png');
           }}
           onLoad={handleImageLoad}
           style={{ 
@@ -1539,7 +1538,7 @@ export const PlayerProfile: React.FC<PlayerProfileProps> = ({ isMobile = false, 
                       borderRadius: '4px',
                     }}
                     onError={(e) => {
-                      e.currentTarget.src = '/images/sticker4.png';
+                      retryImageThroughProxy(e.currentTarget, card.imageUrl, '/images/sticker4.png');
                     }}
                   />
                   <div style={{ fontSize: isMobile ? '9px' : '10px', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>

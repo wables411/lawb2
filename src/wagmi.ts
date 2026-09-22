@@ -59,19 +59,39 @@ const viteRpc = (key: string): string | undefined => {
   return typeof v === 'string' && v.trim() ? v.trim() : undefined;
 };
 
+// Mainnet has no single public endpoint that serves everything:
+//   publicnode  — fast plain reads, no browser rate limit, but 403s eth_getLogs
+//   blockscout  — serves eth_getLogs (the /chess open-matches feed), but 429s under the
+//                 read volume a profile page generates
+//   rpc.ankr    — 401s keyless requests outright
+// A single fallback list forced one order on both kinds of call. With blockscout first
+// every ordinary read hit its rate limit, and viem retries a 429 on the SAME url (up to
+// retryCount times, with backoff) before failing over — so one page flooded the console
+// with hundreds of 429s (owner console, 2026-09-22). Route by method instead, and let a
+// rate-limited public endpoint fail over immediately rather than retrying itself.
+// NB: eth.llamarpc.com stays out — it fails CORS preflight from browsers.
+const MAINNET_READ_URLS = ['https://ethereum-rpc.publicnode.com', 'https://eth.blockscout.com/api/eth-rpc'];
+const MAINNET_LOG_URLS = ['https://eth.blockscout.com/api/eth-rpc', 'https://ethereum-rpc.publicnode.com'];
+
 function mainnetFallbackTransport() {
-  const urls = [
-    viteRpc('VITE_MAINNET_RPC_URL'),
-    // Order matters: blockscout serves eth_getLogs (the /chess open-matches feed);
-    // publicnode answers plain reads but 403s getLogs from browsers; rpc.ankr.com
-    // rejects keyless requests outright (401). Verified live 2026-09-18.
-    'https://eth.blockscout.com/api/eth-rpc',
-    'https://ethereum-rpc.publicnode.com',
-    'https://rpc.ankr.com/eth',
-    // NB: eth.llamarpc.com removed — it rejects browser requests with a CORS
-    // preflight failure, spamming the console with net::ERR_FAILED on every call.
-  ].filter(Boolean) as string[];
-  return urls.length === 1 ? http(urls[0]!, { batch: false }) : fallback(urls.map((u) => http(u, { batch: false })));
+  const env = viteRpc('VITE_MAINNET_RPC_URL');
+  // a paid/env endpoint is trusted enough to retry; public ones fail over instead
+  const one = (u: string) => http(u, { batch: false, retryCount: u === env ? 2 : 0 });
+  const pick = (urls: string[]) => {
+    const list = [env, ...urls].filter(Boolean) as string[];
+    return list.length === 1 ? one(list[0]!) : fallback(list.map(one), { retryCount: 1 });
+  };
+  const reads = pick(MAINNET_READ_URLS);
+  const logs = pick(MAINNET_LOG_URLS);
+  return ((opts: Parameters<typeof reads>[0]) => {
+    const r = reads(opts);
+    const l = logs(opts);
+    return {
+      ...r,
+      request: (args: { method: string }, options?: unknown) =>
+        (args?.method === 'eth_getLogs' ? l : r).request(args as never, options as never),
+    };
+  }) as typeof reads;
 }
 
 function baseFallbackTransport() {

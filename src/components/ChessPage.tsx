@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { ChessGame } from './ChessGame';
 import LinuxNavBar from './LinuxNavBar';
-import { useAccount } from 'wagmi';
+import { useAccount, useDisconnect } from 'wagmi';
 import { useConnectionDisplay } from '../hooks/useConnectionDisplay';
 import { useAppKitSafe } from '../hooks/useAppKitSafe';
 import { useMediaQuery, useMobileCapabilities } from '../hooks/useMediaQuery';
@@ -122,6 +122,11 @@ const ChessPageConnected: React.FC = () => {
   const { address, isConnected } = useAccount();
   const connectionDisplay = useConnectionDisplay();
   const { open } = useAppKitSafe();
+  const { disconnect } = useDisconnect();
+  // Remount key for practice mode. ChessGame's in-game screen has no exit of its own on
+  // desktop (its Leaderboard/How To/Profile/Chess Home menu is gated to isMobile), so the
+  // device carries the exit: CHESS HOME remounts the game back to its mode screen.
+  const [practiceNonce, setPracticeNonce] = useState(0);
 
   const handleClose = () => {
     window.location.href = '/';
@@ -215,8 +220,10 @@ const ChessPageConnected: React.FC = () => {
                     </Suspense>
                   ) : (
                     <ChessGame
+                      key={practiceNonce}
                       onClose={handleClose}
                       isMobile={isMobile}
+                      onBackToModeSelect={() => setPracticeNonce((n) => n + 1)}
                       onOpenPvp={ENABLE_ONCHAIN_CHESS ? () => setOnchainMode(true) : undefined}
                     />
                   )}
@@ -242,12 +249,25 @@ const ChessPageConnected: React.FC = () => {
                 <button type="button" className={`lc-pill ${!pvp ? 'on' : ''}`} onClick={() => setOnchainMode(false)}>Practice</button>
                 <span className="lc-pill-label">vs Clawb</span>
               </div>
+              {!pvp && (
+                <div className="lc-key">
+                  <button type="button" className="lc-pill" onClick={() => setPracticeNonce((n) => n + 1)}>
+                    Chess Home
+                  </button>
+                  <span className="lc-pill-label">leave game</span>
+                </div>
+              )}
+              {/* the key says what pressing it DOES: Connect when out, Disconnect when in.
+                  Wallet details are on the navbar wallet button, which opens the account view. */}
               <div className="lc-key">
                 <button
                   type="button"
                   className={`lc-pill ${connectionDisplay.connected ? 'on' : ''}`}
-                  onClick={() => { void open({ view: connectionDisplay.connected ? 'Account' : 'Connect' }); }}
-                >Connect</button>
+                  onClick={() => {
+                    if (connectionDisplay.connected) disconnect();
+                    else void open({ view: 'Connect' });
+                  }}
+                >{connectionDisplay.connected ? 'Disconnect' : 'Connect'}</button>
                 <span className="lc-pill-label">
                   {connectionDisplay.connected
                     ? `${connectionDisplay.address?.slice(0, 6)}…${connectionDisplay.address?.slice(-4)}`
