@@ -78,7 +78,7 @@ export function deriveIdentity(i: IdentityInput): IdentityModel {
   );
 
   if (!i.walletConnected) {
-    steps.push({ key: 'signed', label: 'Signed in', state: 'locked', cta: 'Sign in (free)', action: 'signIn' });
+    steps.push({ key: 'signed', label: 'Signed in', state: 'locked', cta: 'Sign in', action: 'signIn' });
   } else {
     switch (i.authStatus) {
       case 'signed':
@@ -88,13 +88,13 @@ export function deriveIdentity(i: IdentityInput): IdentityModel {
         steps.push({ key: 'signed', label: 'Signed in', state: 'pending', cta: 'Finishing sign-in…', hint: 'Approve the message in your wallet. It is free — no gas, no transaction.', action: 'none' });
         break;
       case 'declined':
-        steps.push({ key: 'signed', label: 'Signed in', state: 'todo', cta: 'Tap to sign (free)', hint: 'The signature was cancelled. It only proves the wallet is yours — nothing is sent.', action: 'signIn' });
+        steps.push({ key: 'signed', label: 'Signed in', state: 'todo', cta: 'Sign in', hint: 'The signature was cancelled. It only proves the wallet is yours — nothing is sent.', action: 'signIn' });
         break;
       case 'failed':
         steps.push({ key: 'signed', label: 'Signed in', state: 'todo', cta: 'Retry sign-in', hint: 'Sign-in did not go through. Try once more.', action: 'signIn' });
         break;
       case 'none':
-        steps.push({ key: 'signed', label: 'Signed in', state: 'todo', cta: 'Sign in (free)', hint: 'One signature so your scores and profile can be saved.', action: 'signIn' });
+        steps.push({ key: 'signed', label: 'Signed in', state: 'todo', cta: 'Sign in', hint: 'One signature so your scores and profile can be saved.', action: 'signIn' });
         break;
       default:
         steps.push({ key: 'signed', label: 'Signed in', state: 'pending', cta: 'Checking…', action: 'none' });

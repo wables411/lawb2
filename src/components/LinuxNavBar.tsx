@@ -338,22 +338,17 @@ const LinuxNavBar: React.FC<LinuxNavBarProps> = ({
         
         <div className={classes.rightSection}>
           <div className={classes.statusIndicator}>
-            <div
-              className={classes.statusDot}
-              style={{
-                backgroundColor: connectionStatus.connected ? '#48bb78' : '#f56565',
-              }}
-            />
             {walletButton || (
               <span style={{ fontSize: '11px' }}>
                 {connectionStatus.connected ? 'Connected' : 'Disconnected'}
               </span>
             )}
-            {/* ● wallet → ● signed in → ● RemiliaNET, with the next step as a button.
-                Desktop only: the 375px taskbar has no room beside the wallet pill, and
-                mobile gets the same strip on the setup card and the profile popup. */}
-            {!isMobile && <IdentityStrip variant="compact" />}
           </div>
+          {/* The remaining sign-in step, as one plain button. The taskbar used to carry the
+              whole wallet→signed→RemiliaNET strip: three more dots beside the wallet's own
+              dot and the pill's, five in a row, with the step's long sentence as the label.
+              The full strip lives on the profile card, where there is room to explain. */}
+          {!isMobile && <IdentityStrip variant="compact" />}
           {!isMobile && (
             <div className={classes.clock}>
               {formatTime(currentTime)}

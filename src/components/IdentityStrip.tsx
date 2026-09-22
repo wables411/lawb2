@@ -118,39 +118,35 @@ export const IdentityStrip: React.FC<IdentityStripProps> = ({ variant = 'compact
   }
 
   if (variant === 'compact') {
+    // Taskbar: the next step only, as one button that matches the taskbar's own buttons.
+    // No dot row (the wallet control beside it already shows connection state) and no
+    // coaxing copy — the step's own explanation belongs on the profile card.
+    if (!next || next.action === 'none') return null;
     return (
-      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} data-identity-strip="compact">
-        <style>{KEYFRAMES}</style>
-        <span style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}>
-          {shown.map((s) => (
-            <Dot key={s.key} step={s} size={8} />
-          ))}
-        </span>
-        {next ? (
-          <button
-            type="button"
-            onClick={() => click(next.action)}
-            disabled={next.action === 'none'}
-            title={next.hint ?? next.cta}
-            style={{
-              background: next.action === 'none' ? 'transparent' : 'rgba(255,255,255,0.10)',
-              border: `1px solid ${next.action === 'none' ? 'transparent' : 'rgba(255,255,255,0.25)'}`,
-              borderRadius: 6,
-              color: '#e2e8f0',
-              fontSize: 11,
-              padding: '2px 7px',
-              cursor: next.action === 'none' ? 'default' : 'pointer',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {next.cta}
-          </button>
-        ) : (
-          <span style={{ fontSize: 11, color: '#9fd8ad' }} title="Wallet connected, signed in, RemiliaNET linked">
-            {id.link?.handle ? `@${id.link.handle}` : 'all set'}
-          </span>
-        )}
-      </div>
+      <button
+        type="button"
+        data-identity-strip="compact"
+        onClick={() => click(next.action)}
+        title={next.hint ?? next.cta}
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          height: 24,
+          padding: '0 10px',
+          background: 'linear-gradient(to bottom, #5a6578, #4a5568)',
+          border: '1px solid #2d3748',
+          borderRadius: 4,
+          color: '#e2e8f0',
+          fontFamily: "'DejaVu Sans', 'Liberation Sans', Arial, sans-serif",
+          fontSize: 11,
+          fontWeight: 500,
+          lineHeight: 1,
+          whiteSpace: 'nowrap',
+          cursor: 'pointer',
+        }}
+      >
+        {next.cta}
+      </button>
     );
   }
 
