@@ -17,6 +17,58 @@ import { useDisconnect as useWagmiDisconnect } from 'wagmi';
 import { useAppKitSafe } from '../hooks/useAppKitSafe';
 import { useConnectionDisplay } from '../hooks/useConnectionDisplay';
 
+const MENU_CSS = `
+.lawb-wm-menu {
+  position: fixed;
+  min-width: 168px;
+  padding: 4px;
+  background: linear-gradient(to bottom, #4a5568, #2d3748);
+  border: 1px solid #1a202c;
+  border-radius: 4px;
+  box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  font-family: 'DejaVu Sans', 'Liberation Sans', Arial, sans-serif;
+  font-size: 12px;
+  z-index: 2147483000;
+}
+.lawb-wm-addr {
+  display: block;
+  padding: 5px 9px 6px;
+  color: #a0aec0;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lawb-wm-rule { height: 1px; margin: 2px 5px; background: rgba(255, 255, 255, 0.1); }
+.lawb-wm-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 9px;
+  background: transparent;
+  border: 0;
+  border-radius: 3px;
+  color: #cbd5e0;
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.lawb-wm-item:hover { background: rgba(255, 255, 255, 0.1); color: #ffffff; }
+.lawb-wm-item:active { background: rgba(255, 255, 255, 0.06); }
+.lawb-wm-item.is-danger { color: #feb2b2; }
+.lawb-wm-item.is-danger:hover { background: rgba(245, 101, 101, 0.18); color: #fff5f5; }
+.lawb-wm-dot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto; background: currentColor; }
+@media (max-width: 768px) {
+  .lawb-wm-menu { min-width: 190px; }
+  .lawb-wm-item { padding: 12px 10px; min-height: 44px; font-size: 13px; }
+}
+`;
+
 export interface WalletMenuButtonProps {
   /** desktop taskbar = bold green/red address; phone taskbar = dot + muted label */
   variant?: 'desktop' | 'mobile';
@@ -103,36 +155,42 @@ export const WalletMenuButton: React.FC<WalletMenuButtonProps> = ({ variant = 'd
       </div>
 
       {connectionDisplay.connected && showMenu && createPortal(
-        <div
-          data-wallet-menu="1"
-          style={{
-            position: 'fixed',
-            bottom: `${Math.max(4, window.innerHeight - (rect?.top ?? 0) + 4)}px`,
-            right: `${Math.max(4, window.innerWidth - (rect?.right ?? window.innerWidth))}px`,
-            background: '#c0c0c0',
-            border: '2px outset #fff',
-            padding: '4px',
-            zIndex: 2147483000,
-            minWidth: '120px',
-          }}
-        >
-          <button
-            onClick={doDisconnect}
+        <>
+          <style>{MENU_CSS}</style>
+          <div
+            data-wallet-menu="1"
+            className="lawb-wm-menu"
+            role="menu"
             style={{
-              display: 'block',
-              width: '100%',
-              padding: isMobile ? '10px 8px' : '4px 8px',
-              minHeight: isMobile ? 44 : undefined,
-              background: '#c0c0c0',
-              border: '2px outset #fff',
-              cursor: 'pointer',
-              fontSize: '12px',
-              textAlign: 'left',
+              bottom: `${Math.max(4, window.innerHeight - (rect?.top ?? 0) + 6)}px`,
+              right: `${Math.max(6, window.innerWidth - (rect?.right ?? window.innerWidth))}px`,
             }}
           >
-            Disconnect
-          </button>
-        </div>,
+            <span className="lawb-wm-addr">{connectionDisplay.address}</span>
+            <div className="lawb-wm-rule" />
+            <button
+              type="button"
+              role="menuitem"
+              className="lawb-wm-item"
+              onClick={() => {
+                if (connectionDisplay.address) void navigator.clipboard?.writeText(connectionDisplay.address).catch(() => undefined);
+                setShowMenu(false);
+              }}
+            >
+              <span className="lawb-wm-dot" style={{ background: '#90cdf4' }} />
+              Copy address
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="lawb-wm-item is-danger"
+              onClick={doDisconnect}
+            >
+              <span className="lawb-wm-dot" style={{ background: '#f56565' }} />
+              Disconnect
+            </button>
+          </div>
+        </>,
         document.body,
       )}
     </div>
