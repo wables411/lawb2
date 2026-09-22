@@ -8,6 +8,7 @@ import Popup from './components/Popup';
 const PixelawbsMintEnded = lazy(() => import('./components/PixelawbsMintEnded'));
 import { IdentityStrip } from './components/IdentityStrip';
 import { OPEN_PROFILE_EVENT } from './hooks/useIdentity';
+import { WalletMenuButton } from './components/WalletMenuButton';
 import { createUseStyles } from 'react-jss';
 import { useAppKitSafe } from './hooks/useAppKitSafe';
 import { useConnectionDisplay } from './hooks/useConnectionDisplay';
@@ -85,7 +86,6 @@ function App() {
     return () => window.removeEventListener(OPEN_PROFILE_EVENT, onOpenProfile);
   }, []);
   
-  const [showWalletMenu, setShowWalletMenu] = useState(false);
   const [lawbTab, setLawbTab] = useState<'lawb' | 'clawb' | 'faq'>('lawb');
   const [showLawbBridge, setShowLawbBridge] = useState(false);
 
@@ -305,78 +305,7 @@ function App() {
     setMinimizedPopups(prev => new Set(prev).add('meme-generator-popup'));
   };
 
-  const walletButton = (
-    <div style={{ position: 'relative' }}>
-      <div 
-        onClick={() => {
-          if (!connectionDisplay.connected) {
-            // Open wallet connection modal
-            void open({ view: 'Connect' });
-          } else {
-            // Toggle wallet menu
-            setShowWalletMenu(!showWalletMenu);
-          }
-        }} 
-        style={{ 
-          cursor: 'pointer',
-          display: 'flex',
-          alignItems: 'center',
-          color: connectionDisplay.connected ? 'limegreen' : 'red',
-          fontWeight: 'bold'
-        }}
-      >
-        <span style={{
-          height: '10px',
-          width: '10px',
-          borderRadius: '50%',
-          backgroundColor: connectionDisplay.connected ? 'limegreen' : 'red',
-          marginRight: '8px',
-          border: '1px solid black'
-        }}></span>
-        {connectionDisplay.connected
-          ? `${connectionDisplay.namespace === 'solana' ? 'SOL ' : ''}${connectionDisplay.address?.slice(0, 6)}...${connectionDisplay.address?.slice(-4)}`
-          : 'Disconnected'}
-      </div>
-      {connectionDisplay.connected && showWalletMenu && (
-        <div style={{
-          position: 'absolute',
-          bottom: '100%',
-          right: 0,
-          marginBottom: '4px',
-          background: '#c0c0c0',
-          border: '2px outset #fff',
-          padding: '4px',
-          zIndex: 10000,
-          minWidth: '120px'
-        }}>
-          <button
-            onClick={() => {
-              if (connectionDisplay.namespace === 'solana') {
-                void disconnectAppKit({ namespace: 'solana' });
-              } else if (connectionDisplay.namespace === 'eip155') {
-                disconnectEvm();
-              } else {
-                void disconnectAppKit();
-              }
-              setShowWalletMenu(false);
-            }}
-            style={{
-              display: 'block',
-              width: '100%',
-              padding: '4px 8px',
-              background: '#c0c0c0',
-              border: '2px outset #fff',
-              cursor: 'pointer',
-              fontSize: '12px',
-              textAlign: 'left'
-            }}
-          >
-            Disconnect
-          </button>
-        </div>
-      )}
-    </div>
-  );
+  const walletButton = <WalletMenuButton variant="desktop" />;
 
   return (
     <div className={classes.body}>

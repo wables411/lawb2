@@ -7,6 +7,7 @@ import { mainnet } from 'wagmi/chains';
 import { useAppKitSafe as useAppKit } from '../hooks/useAppKitSafe';
 import MobileNFTGallery from './MobileNFTGallery';
 import MobileMintPopup from './MobileMintPopup';
+import { WalletMenuButton } from '../components/WalletMenuButton';
 import MobilePopup98 from './MobilePopup98';
 import PixelawbsMintEnded from '../components/PixelawbsMintEnded';
 import { IdentityStrip } from '../components/IdentityStrip';
@@ -871,30 +872,7 @@ const Mobile = () => {
       </MobilePopup98>
       {/* Linux NavBar */}
       <LinuxNavBar
-        walletButton={
-          <div 
-            onClick={() => {
-              if (!connectionDisplay.connected) {
-                void open({ view: 'Connect' });
-              } else {
-                void open({ view: 'Account' });
-              }
-            }}
-            style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
-          >
-            <span style={{
-              height: '8px',
-              width: '8px',
-              borderRadius: '50%',
-              backgroundColor: connectionDisplay.connected ? '#48bb78' : '#f56565',
-              border: '1px solid rgba(0, 0, 0, 0.3)',
-              display: 'inline-block',
-            }}></span>
-            <span style={{ fontSize: '11px', color: '#cbd5e0' }}>
-              {connectionDisplay.connected ? (connectionDisplay.ens || `${connectionDisplay.address?.slice(0, 6)}...${connectionDisplay.address?.slice(-4)}`) : 'Disconnected'}
-            </span>
-          </div>
-        }
+        walletButton={<WalletMenuButton variant="mobile" />}
         connectionStatus={{
           connected: connectionDisplay.connected,
           address: connectionDisplay.address,
