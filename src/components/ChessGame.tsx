@@ -1447,13 +1447,25 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
       // Pixelawb image a browser can actually show. Scatter's image host 429s browsers, the
       // IPFS gateways send Cross-Origin-Resource-Policy, and the originals are too big for
       // the image proxy (owner console + live test, 2026-10-06).
-      const tokenId = 1 + Math.floor(Math.random() * randomCollection.supply);
-      const resp = await fetch(
-        `/.netlify/functions/alchemy-nft?contractAddress=${encodeURIComponent(randomCollection.address)}&chain=ethereum&tokenId=${tokenId}`,
-      );
-      if (!resp.ok) throw new Error(`alchemy-nft ${resp.status}`);
-      const data = await resp.json() as { image?: { thumbnailUrl?: string; cachedUrl?: string } };
-      const imageUrl = data.image?.thumbnailUrl || data.image?.cachedUrl || '';
+      // Not every token is cached by Alchemy (some thumbnails 404, some ids have no
+      // metadata), so preload the picture and try up to three tokens before the sticker.
+      const preload = (url: string) => new Promise<boolean>((resolve) => {
+        const im = new Image();
+        im.onload = () => resolve(true);
+        im.onerror = () => resolve(false);
+        im.src = url;
+      });
+      let imageUrl = '';
+      for (let attempt = 0; attempt < 3 && !imageUrl; attempt++) {
+        const tokenId = 1 + Math.floor(Math.random() * randomCollection.supply);
+        const resp = await fetch(
+          `/.netlify/functions/alchemy-nft?contractAddress=${encodeURIComponent(randomCollection.address)}&chain=ethereum&tokenId=${tokenId}`,
+        );
+        if (!resp.ok) continue;
+        const data = await resp.json() as { image?: { thumbnailUrl?: string; cachedUrl?: string } };
+        const candidate = data.image?.thumbnailUrl || data.image?.cachedUrl || '';
+        if (candidate && await preload(candidate)) imageUrl = candidate;
+      }
       setAiProfilePic(imageUrl || AI_PROFILE_FALLBACK);
     } catch {
       // Avatar is cosmetic — fall back to the local sticker, no console noise.
