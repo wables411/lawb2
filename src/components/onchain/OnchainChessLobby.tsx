@@ -16,7 +16,7 @@ import {
 import { getGlobalElo } from '../../firebaseElo';
 import { GameStatus, WagerKind, parseGameTuple, type OnchainGame } from '../../utils/lawbChessBoard';
 import { codeToString, stringToCode, type GameCode } from '../../utils/lawbChessMoves';
-import { oc as C, solid, ocInput, ocBtnPrimary, ocBtnSecondary, ocChip, FieldLabel, TokenGlyph, ocBtnGhost, OcArenaHeader, OcPill, OcModule, FONT, LCD, LCD_DARK, LCD_ACCENT } from './onchainUi';
+import { oc as C, solid, ocInput, ocBtnPrimary, ocBtnSecondary, ocChip, FieldLabel, TokenGlyph, ocBtnGhost, OcArenaHeader, OcPill, OcModule, FONT, LCD, LCD_ACCENT } from './onchainUi';
 
 type WagerType = 'native' | 'erc20' | 'erc721' | 'erc1155';
 
@@ -40,10 +40,9 @@ const isAddr = (a: string): a is `0x${string}` => /^0x[0-9a-fA-F]{40}$/.test(a.t
 
 export interface OnchainChessLobbyProps {
   onEnterGame: (code: GameCode) => void;
-  onPlayDemo: () => void;
 }
 
-export const OnchainChessLobby: React.FC<OnchainChessLobbyProps> = ({ onEnterGame, onPlayDemo }) => {
+export const OnchainChessLobby: React.FC<OnchainChessLobbyProps> = ({ onEnterGame }) => {
   const { isConnected, address } = useAccount();
   const chainId = useChainId();
   const { switchChain } = useSwitchChain();
@@ -419,15 +418,6 @@ export const OnchainChessLobby: React.FC<OnchainChessLobbyProps> = ({ onEnterGam
           {err}
         </div>
       )}
-
-      {/* practice */}
-      <button type="button" onClick={onPlayDemo} style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 12,
-        border: `2px dashed ${LCD_DARK}`, borderRadius: 0, cursor: 'pointer', fontFamily: FONT, letterSpacing: '.06em', textTransform: 'uppercase',
-        backgroundImage: 'none', color: C.ink, fontSize: 18,
-      }}>
-        ▶ <span>Try the local sandbox — no wallet, no wager</span>
-      </button>
     </div>
   );
 };

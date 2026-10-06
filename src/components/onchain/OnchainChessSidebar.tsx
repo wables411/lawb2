@@ -12,7 +12,7 @@ type Tab = 'moves' | 'players' | 'pieces';
 
 export interface OnchainChessSidebarProps {
   moves: OnchainMove[];
-  /** when omitted (e.g. local sandbox), the Players tab is hidden */
+  /** when omitted, the Players tab is hidden */
   players?: {
     white: `0x${string}`;
     black: `0x${string}`;

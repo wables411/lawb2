@@ -5,10 +5,9 @@
 import React, { useState } from 'react';
 import { OnchainChessLobby } from './OnchainChessLobby';
 import { OnchainChessGame } from './OnchainChessGame';
-import { OnchainChessDemo } from './OnchainChessDemo';
 import type { GameCode } from '../../utils/lawbChessMoves';
 
-type View = { kind: 'lobby' } | { kind: 'game'; code: GameCode } | { kind: 'demo' };
+type View = { kind: 'lobby' } | { kind: 'game'; code: GameCode };
 
 export const OnchainChessEntry: React.FC = () => {
   const [view, setView] = useState<View>({ kind: 'lobby' });
@@ -21,13 +20,8 @@ export const OnchainChessEntry: React.FC = () => {
     }}>
       {view.kind === 'game' ? (
         <OnchainChessGame code={view.code} onLeave={() => setView({ kind: 'lobby' })} />
-      ) : view.kind === 'demo' ? (
-        <OnchainChessDemo onLeave={() => setView({ kind: 'lobby' })} />
       ) : (
-        <OnchainChessLobby
-          onEnterGame={(code) => setView({ kind: 'game', code })}
-          onPlayDemo={() => setView({ kind: 'demo' })}
-        />
+        <OnchainChessLobby onEnterGame={(code) => setView({ kind: 'game', code })} />
       )}
     </div>
   );

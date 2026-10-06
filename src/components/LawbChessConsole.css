@@ -116,8 +116,6 @@
   container-type: size;
   /* PvP match column = board + two player cards + status + action row */
   --lc-board-max: calc(100cqh - 300px);
-  /* sandbox column = board + note + status + action row */
-  --lc-demo-board-max: calc(100cqh - 190px);
 }
 .lc-fit { width: 100%; flex: 0 0 auto; }
 .lc-screen::after {
