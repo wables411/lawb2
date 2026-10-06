@@ -127,6 +127,8 @@ const ChessPageConnected: React.FC = () => {
   // desktop (its Leaderboard/How To/Profile/Chess Home menu is gated to isMobile), so the
   // device carries the exit: CHESS HOME remounts the game back to its mode screen.
   const [practiceNonce, setPracticeNonce] = useState(0);
+  // CHESS HOME mid-game must ask first, so it is a request the game handles, not a remount.
+  const [homeRequest, setHomeRequest] = useState(0);
 
   const handleClose = () => {
     window.location.href = '/';
@@ -224,6 +226,7 @@ const ChessPageConnected: React.FC = () => {
                       onClose={handleClose}
                       isMobile={isMobile}
                       onBackToModeSelect={() => setPracticeNonce((n) => n + 1)}
+                      homeRequest={homeRequest}
                       onOpenPvp={ENABLE_ONCHAIN_CHESS ? () => setOnchainMode(true) : undefined}
                     />
                   )}
@@ -251,7 +254,7 @@ const ChessPageConnected: React.FC = () => {
               </div>
               {!pvp && (
                 <div className="lc-key">
-                  <button type="button" className="lc-pill" onClick={() => setPracticeNonce((n) => n + 1)}>
+                  <button type="button" className="lc-pill" onClick={() => setHomeRequest((n) => n + 1)}>
                     Chess Home
                   </button>
                   <span className="lc-pill-label">leave game</span>

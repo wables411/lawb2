@@ -31,7 +31,8 @@ import Popup from './Popup';
 import { PlayerProfile } from './PlayerProfile';
 import { HowToContent } from './HowToContent';
 import { ChessTutorial } from './ChessTutorial';
-import { OcModule, FieldLabel, ocChip, ocBtnPrimary, ocBtnSecondary, FONT as LCD_FONT, LCD_DARK, LCD_MID } from './onchain/onchainUi';
+import { OcModule, FieldLabel, ocChip, ocBtnPrimary, ocBtnSecondary, ocBtnGhost, ocBtnDanger, FONT as LCD_FONT, LCD_DARK, LCD_MID } from './onchain/onchainUi';
+import { retryImageThroughProxy } from '../utils/imageProxy';
 import { ThemeToggle } from './ThemeToggle';
 import { ChessChat } from './ChessChat';
 import { debugIngest } from '../utils/debugIngest';
@@ -111,6 +112,8 @@ interface ChessGameProps {
   onMenuToggle?: () => void;
   /** Jump to the on-chain PvP arena (rendered by ChessPage). PvP button hides when absent. */
   onOpenPvp?: () => void;
+  /** Bumped by the device's Chess Home key. Mid-game it asks before leaving; otherwise it goes home. */
+  homeRequest?: number;
 }
 
 
@@ -309,7 +312,7 @@ const useLichessAPI = () => {
   return { openingData, isAnalyzing, getOpeningData, getMoveAnalysis };
 };
 
-export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fullscreen = false, onBackToModeSelect, onGameStart, onChatToggle, isChatMinimized, isMobile = false, onMenuToggle, onOpenPvp }) => {
+export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fullscreen = false, onBackToModeSelect, onGameStart, onChatToggle, isChatMinimized, isMobile = false, onMenuToggle, onOpenPvp, homeRequest = 0 }) => {
   const { address: walletAddress, isConnected } = useAccount();
   const connectionDisplay = useConnectionDisplay();
   const leaderboardWalletAddress = connectionDisplay.address;
@@ -1564,10 +1567,15 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
         // End game if timeout - current player loses
         if (remaining <= 0) {
           setGameState('checkmate');
+          setEndReason('Time out');
           if (currentPlayer === 'blue') {
             setStatus('Time out! You lost.');
+            playSound('loser');
+            setShowDefeat(true);
           } else {
-            setStatus('AI timed out! You won!');
+            setStatus('Clawb timed out. You won.');
+            playSound('victory');
+            setShowVictory(true);
           }
           stopTimeoutTimer();
         }
@@ -2068,6 +2076,10 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
   const [showDefeat, setShowDefeat] = useState(false);
   const [showDraw, setShowDraw] = useState(false);
   const resultOutcome: 'win' | 'loss' | 'draw' | null = showVictory ? 'win' : showDefeat ? 'loss' : showDraw ? 'draw' : null;
+  // How the game ended, for the result view
+  const [endReason, setEndReason] = useState<'Checkmate' | 'Stalemate' | 'Draw' | 'Resigned' | 'Time out'>('Checkmate');
+  // In-screen confirmation in place of the board (device Chess Home mid-game, or Resign)
+  const [confirmMode, setConfirmMode] = useState<null | 'leave' | 'resign'>(null);
   const [gameStartTime, setGameStartTime] = useState<number | null>(null);
   const [defeatDelayActive, setDefeatDelayActive] = useState(false);
 
@@ -2084,6 +2096,7 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
       const winner = loser === 'blue' ? 'red' : 'blue';
       dlog('[GAME END] CHECKMATE', { loser, winner });
       setGameState('checkmate');
+      setEndReason('Checkmate');
       const isPlayerWin = winner === 'blue';
       if (isPlayerWin) {
         setStatus(`Checkmate! You win!`);
@@ -2113,6 +2126,7 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
       dlog('[GAME END] DRAW', { stalemate: chess.isStalemate(), draw: chess.isDraw() });
       setGameState('stalemate');
       setStatus('Draw.');
+      setEndReason(chess.isStalemate() ? 'Stalemate' : 'Draw');
       setShowDraw(true);
       void updateScore('draw');
       handleVsClawbGameEnd('draw', chess.isStalemate() ? 'stalemate' : 'draw');
@@ -2135,6 +2149,8 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
     setShowVictory(false);
     setShowDefeat(false);
     setShowDraw(false);
+    setConfirmMode(null);
+    setEndReason('Checkmate');
     setDefeatDelayActive(false);
     setGameStartTime(null);
   };
@@ -2149,6 +2165,26 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
   const handleBackToMenu = () => {
     clearCelebration();
     setShowGame(false);
+  };
+
+  // Home = the practice setup screen. Leaves any game, school or confirm behind.
+  const goHome = () => {
+    clearCelebration();
+    setShowTutorial(false);
+    setShowPieceSetSelector(false);
+    resetGame();
+  };
+
+  // Resign: the game ends as a loss and the result view says so.
+  const resign = () => {
+    setConfirmMode(null);
+    setGameState('checkmate');
+    setStatus('You resigned.');
+    setEndReason('Resigned');
+    playSound('loser');
+    setShowDefeat(true);
+    void updateScore('loss');
+    handleVsClawbGameEnd('red', 'resign');
   };
 
   // Play start.mp3 when a new match starts
@@ -2193,7 +2229,7 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
   const renderResultView = (outcome: 'win' | 'loss' | 'draw') => {
     const stats = getGameStats();
     const title = outcome === 'win' ? '勝利 Victory' : outcome === 'loss' ? '敗北 Defeat' : '和局 Draw';
-    const how = outcome === 'draw' ? (gameState === 'stalemate' ? 'Stalemate' : 'Draw') : 'Checkmate';
+    const how = endReason;
     const verdict = outcome === 'win' ? 'You win' : outcome === 'loss' ? 'Clawb wins' : 'No winner';
     const opponent = `Clawb · ${difficulty === 'hard' ? 'hard' : 'easy'}`;
     const row: React.CSSProperties = {
@@ -2223,6 +2259,32 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
       </div>
     );
   };
+
+  // Device Chess Home key: ask first if a game is in progress, otherwise go home.
+  useEffect(() => {
+    if (!homeRequest) return;
+    if (showGame && gameState === 'active' && !resultOutcome) setConfirmMode('leave');
+    else goHome();
+  }, [homeRequest]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Confirmation in place of the board: leave the game, or resign.
+  const renderConfirmView = (mode: 'leave' | 'resign') => (
+    <div className="chess-confirm-view" style={{ width: '100%', maxWidth: 560, margin: '0 auto', backgroundImage: 'none' }}>
+      <OcModule title={mode === 'leave' ? '離開 Leave this game?' : '投降 Resign?'}>
+        <div style={{ fontFamily: LCD_FONT, fontSize: 19, color: LCD_DARK, backgroundImage: 'none', marginBottom: 12 }}>
+          {mode === 'leave'
+            ? 'The game is not finished. Leaving throws it away.'
+            : 'Clawb takes the win and the game is over.'}
+        </div>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <button type="button" style={ocBtnDanger} onClick={mode === 'leave' ? goHome : resign}>
+            {mode === 'leave' ? 'Leave' : 'Resign'}
+          </button>
+          <button type="button" style={ocBtnPrimary} onClick={() => setConfirmMode(null)}>Keep playing</button>
+        </div>
+      </OcModule>
+    </div>
+  );
 
   // Dev only: open the result view without playing a whole game (window.__lawbChessResult('loss')).
   useEffect(() => {
@@ -3159,7 +3221,7 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
         {/* Center Area - Always Show Chess Board */}
         <div className="center-area" style={{ paddingTop: 0, marginTop: 0 }}>
           {/* Game Info Bar - Compact */}
-          {showGame && !resultOutcome && (
+          {showGame && !resultOutcome && !confirmMode && (
             <div
               className="game-info-compact"
               style={{
@@ -3174,124 +3236,79 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
                 gap: isMobile ? '4px' : '6px',
               }}
             >
-              {playerProfilePic && gameMode === GameMode.AI && !isMobile && (
-                <img 
-                  src={playerProfilePic} 
-                  alt="Player" 
-                  className="profile-pic-mini"
-                  style={{ 
-                    width: isMobile ? '20px' : '24px', 
-                    height: isMobile ? '20px' : '24px', 
-                    borderRadius: '4px', 
-                    marginRight: '8px',
-                    border: '1px solid rgba(255, 255, 255, 0.3)',
-                    objectFit: 'cover'
-                  }}
-                  onError={(e) => {
-                    console.error('[PROFILE] Failed to load player profile picture:', playerProfilePic);
-                    e.currentTarget.style.display = 'none';
-                  }}
-                />
-              )}
-              <span className={currentPlayer === 'blue' ? 'current-blue' : 'current-red'}>
-                {currentPlayer === 'blue' ? 'Blue' : 'Red'}
-              </span>
-              {moveHistory.length >= 1 && (
-                <span className="move-history-display">
-                  {isMobile
-                    ? `Last: ${moveHistory[moveHistory.length - 1]}`
-                    : moveHistory.length >= 2
-                    ? `Last: ${moveHistory[moveHistory.length - 2]} ${moveHistory[moveHistory.length - 1]}`
-                    : `Last: ${moveHistory[moveHistory.length - 1]}`
-                  }
-                </span>
-              )}
-              {showGame && (
-                <button
-                  onClick={() => {
-                    setShowPieceHoverLabels((prev) => !prev);
-                    if (showPieceHoverLabels) setHoveredPieceLabel(null);
-                  }}
-                  type="button"
-                  aria-pressed={showPieceHoverLabels}
-                  aria-label={`Piece name labels ${showPieceHoverLabels ? 'enabled' : 'disabled'}. Toggle piece name labels on hover.`}
-                  style={{
-                    marginLeft: isMobile ? '2px' : '8px',
-                    padding: '2px 6px',
-                    fontSize: isMobile ? '10px' : '11px',
-                    border: '1px solid rgba(255,255,255,0.4)',
-                    background: 'rgba(0,0,0,0.25)',
-                    color: '#fff',
-                    borderRadius: '3px',
-                    cursor: 'pointer',
-                  }}
-                  title="Toggle piece name labels on hover"
-                >
-                  Labels: {showPieceHoverLabels ? 'ON' : 'OFF'}
-                </button>
-              )}
-              {showPieceHoverLabels && hoveredPieceLabel && (
-                <span className="move-history-display" style={{ marginLeft: '8px' }}>
-                  Hover: {hoveredPieceLabel}
-                </span>
-              )}
-              {gameMode === GameMode.AI && gameState === 'active' && timeoutCountdown > 0 && (
-                <span className={`timer-display ${timeoutCountdown < 60 ? 'timer-warning' : ''} ${timeoutCountdown < 15 ? 'timer-critical' : ''}`}>
-                  {isMobile ? `T:${formatCountdown(timeoutCountdown)}` : `Time: ${formatCountdown(timeoutCountdown)}`}
-                </span>
-              )}
-              {gameMode === GameMode.AI && (
-                <span className="mode-play">
-                  {difficulty === 'easy' ? 'Easy' : 'Hard'}
-                </span>
-              )}
               {(() => {
+                // LCD HUD: who is to move, Clawb's level, the move clock, labels, resign, moves so far
                 const indicator = getHardEngineIndicator();
-                if (!indicator) return null;
+                const hud: React.CSSProperties = { fontFamily: LCD_FONT, fontSize: 18, color: LCD_DARK, backgroundImage: 'none' };
+                const avatar: React.CSSProperties = { width: 22, height: 22, objectFit: 'cover', border: `1px solid ${LCD_DARK}`, flex: '0 0 auto' };
+                const side = (on: boolean): React.CSSProperties => ({ ...ocChip(on), display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'default' });
+                const shown = moveHistory.length > 14 ? moveHistory.slice(-14) : moveHistory;
                 return (
-                  <span
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      marginLeft: '2px',
-                    }}
-                    title={indicator.label}
-                    aria-label={indicator.label}
-                  >
-                    <span
-                      className={`engine-health-dot ${hardEngineHealth === 'thinking' ? 'thinking' : ''}`}
-                      style={{
-                        backgroundColor: indicator.dotColor,
-                        boxShadow: `0 0 6px ${indicator.glow}`,
-                      }}
-                    />
-                  </span>
+                  <div className="chess-hud" style={{ ...hud, width: '100%', maxWidth: 560, margin: '0 auto 6px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <span style={side(currentPlayer === 'blue')}>
+                          {playerProfilePic && (
+                            <img src={playerProfilePic} alt="" style={avatar}
+                              onError={(e) => retryImageThroughProxy(e.currentTarget, playerProfilePic, '/images/sticker4.png')} />
+                          )}
+                          Blue · you
+                        </span>
+                        <span style={side(currentPlayer === 'red')}>
+                          {aiProfilePic && (
+                            <img src={aiProfilePic} alt="" style={avatar}
+                              onError={(e) => retryImageThroughProxy(e.currentTarget, aiProfilePic, AI_PROFILE_FALLBACK)} />
+                          )}
+                          Red · Clawb {difficulty}
+                          {indicator && (
+                            <span
+                              className={`engine-health-dot ${hardEngineHealth === 'thinking' ? 'thinking' : ''}`}
+                              style={{ backgroundColor: indicator.dotColor, boxShadow: `0 0 6px ${indicator.glow}` }}
+                              title={indicator.label}
+                              aria-label={indicator.label}
+                            />
+                          )}
+                        </span>
+                      </span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                        {gameState === 'active' && timeoutCountdown > 0 && (
+                          <span style={{ color: timeoutCountdown < 15 ? LCD_MID : LCD_DARK }} title="Time left for this move">
+                            {formatCountdown(timeoutCountdown)}
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          style={ocBtnGhost}
+                          aria-pressed={showPieceHoverLabels}
+                          title="Show piece names on hover"
+                          onClick={() => {
+                            setShowPieceHoverLabels((prev) => !prev);
+                            if (showPieceHoverLabels) setHoveredPieceLabel(null);
+                          }}
+                        >
+                          Labels {showPieceHoverLabels ? 'on' : 'off'}
+                        </button>
+                        {gameState === 'active' && (
+                          <button type="button" style={{ ...ocBtnDanger, padding: '4px 10px', fontSize: 17 }} onClick={() => setConfirmMode('resign')}>
+                            Resign
+                          </button>
+                        )}
+                      </span>
+                    </div>
+                    <div style={{ ...hud, fontSize: 17, color: LCD_MID, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {showPieceHoverLabels && hoveredPieceLabel
+                        ? hoveredPieceLabel
+                        : moveHistory.length
+                          ? `${moveHistory.length > shown.length ? '… ' : ''}${shown.join(' ')}`
+                          : 'Your move. Blue goes first.'}
+                    </div>
+                  </div>
                 );
               })()}
-              {aiProfilePic && gameMode === GameMode.AI && !isMobile && (
-                <img 
-                  src={aiProfilePic} 
-                  alt="AI" 
-                  className="profile-pic-mini"
-                  style={{ 
-                    width: isMobile ? '20px' : '24px', 
-                    height: isMobile ? '20px' : '24px', 
-                    borderRadius: '4px', 
-                    marginLeft: '8px',
-                    border: '1px solid rgba(255, 255, 255, 0.3)',
-                    objectFit: 'cover'
-                  }}
-                  onError={(e) => {
-                    console.error('[AI_PROFILE] Failed to load AI profile picture:', aiProfilePic);
-                    e.currentTarget.style.display = 'none';
-                  }}
-                />
-              )}
             </div>
           )}
           {/* Main Game Area */}
-          {showGame && resultOutcome ? renderResultView(resultOutcome) : showGame ? (
+          {showGame && resultOutcome ? renderResultView(resultOutcome) : showGame && confirmMode ? renderConfirmView(confirmMode) : showGame ? (
             <div className="chess-main-area" style={{
               height: isMobile ? 'auto' : 'calc(100vh - 100px)', 
               minHeight: isMobile ? 'auto' : 'calc(100vh - 100px)', 

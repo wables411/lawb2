@@ -323,6 +323,33 @@
   box-shadow: none !important;
 }
 .chess-page-simple .lc-page .lc-lcd .chess-game .mobile-pregame-panel { border: 0 !important; }
+/* The in-game HUD draws itself (LCD chips + keys); its old wrapper gets no frame of its own. */
+.chess-page-simple .lc-page .lc-lcd .chess-game .game-info-compact {
+  border: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  position: static !important;
+  overflow: visible !important;
+  display: block !important;
+}
+/* Landscape screen (desktop device): board on the left at full screen height, HUD column on
+   the right. The phone block below stacks them again. */
+.chess-page-simple .lc-page .lc-lcd .chess-game.game-active .center-area {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  gap: 18px !important;
+  width: 100% !important;
+}
+.chess-page-simple .lc-page .lc-lcd .chess-game.game-active .chess-main-area { order: 1; flex: 0 0 auto !important; width: auto !important; padding: 0 !important; }
+.chess-page-simple .lc-page .lc-lcd .chess-game.game-active .game-info-compact {
+  order: 2;
+  flex: 0 0 250px !important;
+  width: 250px !important;
+  max-width: 250px !important;
+  padding-top: 4px !important;
+}
 .chess-page-simple .lc-page .lc-lcd .chess-game .help-section-compact h4,
 .chess-page-simple .lc-page .lc-lcd .chess-game .single-setup-title,
 .chess-page-simple .lc-page .lc-lcd .chess-game .single-setup-perks-title,
@@ -345,10 +372,11 @@
   justify-content: flex-start !important;
 }
 .chess-page-simple .lc-page .lc-lcd .chess-game .chessboard-container {
-  width: min(calc(100cqh - 130px), calc(100cqw - 40px), 560px) !important;
-  height: min(calc(100cqh - 130px), calc(100cqw - 40px), 560px) !important;
-  max-width: min(calc(100cqh - 130px), calc(100cqw - 40px), 560px) !important;
-  max-height: min(calc(100cqh - 130px), calc(100cqw - 40px), 560px) !important;
+  /* beside the 250px HUD column: as tall as the screen allows */
+  width: min(calc(100cqh - 70px), calc(100cqw - 330px), 560px) !important;
+  height: min(calc(100cqh - 70px), calc(100cqw - 330px), 560px) !important;
+  max-width: min(calc(100cqh - 70px), calc(100cqw - 330px), 560px) !important;
+  max-height: min(calc(100cqh - 70px), calc(100cqw - 330px), 560px) !important;
   min-width: 240px !important;
   min-height: 240px !important;
   border: 3px solid var(--lcd-dark);
@@ -524,4 +552,8 @@
     max-height: min(calc(100cqw - 24px), calc(100cqh - 130px)) !important;
   }
   .chess-page-simple .lc-page .lc-lcd .chess-game .chess-main-area { padding: 0 !important; }
+  /* portrait screen: HUD above the board again */
+  .chess-page-simple .lc-page .lc-lcd .chess-game.game-active .center-area { flex-direction: column !important; align-items: stretch !important; gap: 6px !important; }
+  .chess-page-simple .lc-page .lc-lcd .chess-game.game-active .game-info-compact { order: 0; flex: 0 0 auto !important; width: 100% !important; max-width: none !important; }
+  .chess-page-simple .lc-page .lc-lcd .chess-game.game-active .chess-main-area { order: 1; width: 100% !important; }
 }
