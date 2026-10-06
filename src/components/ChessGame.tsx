@@ -1450,7 +1450,9 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
       
       if (nfts && nfts.length > 0) {
         const randomNft = nfts[Math.floor(Math.random() * nfts.length)];
-        const rawImageUrl = randomNft.image || randomNft.image_url || randomNft.image_url_shrunk;
+        // shrunk first: a 22px avatar does not need the full-size NFT, and the image proxy
+        // (the fallback when the IPFS gateway blocks the browser) 413s the big originals
+        const rawImageUrl = randomNft.image_url_shrunk || randomNft.image || randomNft.image_url;
         const imageUrl = typeof rawImageUrl === 'string' ? ipfsToHttp(rawImageUrl) : '';
         setAiProfilePic(imageUrl || AI_PROFILE_FALLBACK);
       } else {
