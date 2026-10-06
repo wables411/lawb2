@@ -148,7 +148,7 @@ const ChessPageConnected: React.FC = () => {
     // view can change while hidden; two layout reads every 200ms cost nothing
     const tick = () => {
       const cs = getComputedStyle(lcd);
-      const avail = lcd.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 6;
+      const avail = lcd.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 2;
       const need = fit.offsetHeight;
       const z = need > avail && need > 0 ? Math.max(0.5, avail / need) : 1;
       const next = z === 1 ? '' : z.toFixed(3);
