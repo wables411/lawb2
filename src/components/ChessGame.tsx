@@ -2455,7 +2455,8 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
   if (!showGame && !showDifficulty && !showPieceSetSelector) {
     return (
       <div className={`chess-game ${isMobile ? 'mobile mobile-device' : 'desktop'}`}>
-        {showTutorial && (
+        {/* Chess School is a view on the LCD in place of the home screen, not a modal over it */}
+        {showTutorial ? (
           <ChessTutorial
             onClose={() => setShowTutorial(false)}
             onPlayClawb={() => {
@@ -2465,7 +2466,7 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
               setShowPieceSetSelector(true);
             }}
           />
-        )}
+        ) : (
         <div className={`game-stable-layout home-view ${isMobile ? 'mobile' : 'desktop'}`}>
           {/* Desktop sidebar removed - using menu popup and windows instead */}
           <div className="center-area">
@@ -2602,6 +2603,7 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
             {/* Sidebar toggle buttons removed - use menu button instead */}
           </div>
         </div>
+        )}
 
         {/* Mobile Sidebar Popup - Home View */}
         {isMobile && (

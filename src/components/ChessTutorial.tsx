@@ -1,22 +1,25 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { getDefaultPieceSet } from '../config/chessPieceSets';
+import { OcModule, ocBtnPrimary, ocBtnSecondary, ocBtnGhost, solid, FONT, LCD, LCD_WELL, LCD_MID, LCD_DARK, LCD_ACCENT } from './onchain/onchainUi';
 import './ChessTutorial.css';
 
 /*
- * Lawbster Chess School — Duolingo-style interactive tutorial.
+ * Lawbster Chess School — a view on the handheld's LCD, not a modal.
+ * Real 8×8 board, flat LCD squares, the real piece set. Every prompt that names a piece
+ * shows that piece's picture, so the lesson never describes art it does not have.
  * Self-contained: no chess.js, no backend, progress in localStorage.
  *
- * Class names must never contain "piece", "square", "chessboard" or
- * "board-row" (theme catch-alls hijack those substrings — see the
- * .how-to-key-* comment in ChessGame.css). Colors/backgrounds that matter
- * are set inline because .lawb-app-dark-mode universal rules force
- * background:#000 / color:#00ff00 on anything without an inline style.
+ * Class names must never contain "piece", "square", "chessboard" or "board-row"
+ * (ChessGame.css catch-alls hijack those substrings). Fills are inline (solid()) like
+ * the rest of the LCD UI.
  */
 
-const SIZE = 4;
-const STORAGE_KEY = 'lawb_chess_school_v1';
+const SIZE = 8;
+const STORAGE_KEY = 'lawb_chess_school_v2';
 
-type Board = Record<string, string>; // "c,r" -> piece code (lowercase blue, UPPERCASE red)
+// "c,r": c = file a..h (0..7), r = row from the top (0 = rank 8 … 7 = rank 1).
+// Blue (the player) sits at the bottom and moves up; Red (Clawb) sits at the top.
+type Board = Record<string, string>; // lowercase = blue, UPPERCASE = red
 interface Cell { c: number; r: number }
 
 const ck = (c: number, r: number) => `${c},${r}`;
@@ -28,6 +31,19 @@ const inBoard = (c: number, r: number) => c >= 0 && c < SIZE && r >= 0 && r < SI
 const isRed = (p: string | undefined) => !!p && p >= 'A' && p <= 'Z';
 const isBlue = (p: string | undefined) => !!p && p >= 'a' && p <= 'z';
 
+/** The real starting position. */
+const START: Board = (() => {
+  const b: Board = {};
+  const back = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'];
+  back.forEach((p, c) => {
+    b[ck(c, 0)] = p.toUpperCase();
+    b[ck(c, 1)] = 'P';
+    b[ck(c, 6)] = 'p';
+    b[ck(c, 7)] = p;
+  });
+  return b;
+})();
+
 type Goal =
   | { type: 'find'; target: Cell }
   | { type: 'reach'; star: Cell }
@@ -38,6 +54,8 @@ type Goal =
 
 interface TutorialTask {
   prompt: string;
+  /** piece code whose picture is shown with the prompt */
+  show?: string;
   board: Board;
   hero?: Cell; // the one blue piece the learner moves (absent for 'find' tasks)
   goal: Goal;
@@ -49,31 +67,31 @@ interface TutorialTask {
 interface TutorialLesson {
   id: string;
   title: string;
-  icon: string; // piece code for the map icon
-  intro: string;
+  icon: string;
   tasks: TutorialTask[];
 }
 
 const LESSONS: TutorialLesson[] = [
   {
     id: 'army',
-    title: 'Your lawbster army',
+    title: 'Your army',
     icon: 'k',
-    intro: 'Chess is a battle between two lawbster armies. Blue (you) always moves first.',
     tasks: [
       {
-        prompt: 'This is your Blue army. The King wears the tall crown — tap your King!',
-        board: { '0,3': 'r', '1,3': 'k', '2,3': 'q', '3,3': 'b', '0,2': 'n', '2,2': 'p' },
-        goal: { type: 'find', target: { c: 1, r: 3 } },
-        success: 'That is him! Keep your King safe — if he is trapped, you lose.',
-        wrongHint: 'Not that lawbster — look for the tall crown!',
+        prompt: 'This is a real game, set up to start. You play Blue, at the bottom. This is your King. Tap him.',
+        show: 'k',
+        board: { ...START },
+        goal: { type: 'find', target: { c: 4, r: 7 } },
+        success: 'That is your King. If he gets trapped, you lose. Keep him safe.',
+        wrongHint: 'Not that one. Your King is the one in the picture.',
       },
       {
-        prompt: 'The Red army wants your King. Win by trapping THEIR King. Tap the Red King!',
-        board: { '1,0': 'K', '0,1': 'P', '2,1': 'P', '1,3': 'k' },
-        goal: { type: 'find', target: { c: 1, r: 0 } },
-        success: 'Found him! Trap the Red King with no escape and you win — that is checkmate.',
-        wrongHint: 'That is a red pawn — the King has the crown!',
+        prompt: 'Clawb plays Red, at the top. You win by trapping his King. This is the Red King. Tap him.',
+        show: 'K',
+        board: { ...START },
+        goal: { type: 'find', target: { c: 4, r: 0 } },
+        success: 'Found him. Trap him with no way out and that is checkmate.',
+        wrongHint: 'Not that one. The Red King is the one in the picture.',
       },
     ],
   },
@@ -81,31 +99,33 @@ const LESSONS: TutorialLesson[] = [
     id: 'pawn',
     title: 'The Pawn',
     icon: 'p',
-    intro: 'Pawns are your little soldiers. They march forward — never backward.',
     tasks: [
       {
-        prompt: 'Pawns walk 1 step forward — or 2 on their very first move. March to the ⭐!',
-        board: { '1,3': 'p' },
-        hero: { c: 1, r: 3 },
-        goal: { type: 'reach', star: { c: 1, r: 1 } },
-        success: 'Nice marching! Remember: 2 steps only on the first move.',
-        wrongHint: 'Tap a blue dot to move your pawn.',
+        prompt: 'A Pawn walks 1 step forward, or 2 on its very first move. March to the star.',
+        show: 'p',
+        board: { '4,6': 'p' },
+        hero: { c: 4, r: 6 },
+        goal: { type: 'reach', star: { c: 4, r: 4 } },
+        success: '2 steps only on the first move. After that, 1 at a time.',
+        wrongHint: 'Tap a dot to move your Pawn.',
       },
       {
-        prompt: 'Pawns cannot attack straight ahead — they capture DIAGONALLY. The red pawn blocks your path. Take the other one!',
-        board: { '1,2': 'p', '1,1': 'P', '0,1': 'P' },
-        hero: { c: 1, r: 2 },
+        prompt: 'Pawns cannot attack straight ahead. The red Pawn in front blocks you. Capture the other one, diagonally.',
+        show: 'p',
+        board: { '4,4': 'p', '4,3': 'P', '3,3': 'P' },
+        hero: { c: 4, r: 4 },
         goal: { type: 'capture', count: 1 },
-        success: 'Chomp! Diagonal capture — that is the pawn special move.',
-        wrongHint: 'Tap the dot on the red pawn, one step diagonal.',
+        success: 'Diagonal capture. That is the Pawn special move.',
+        wrongHint: 'Tap the dot on the red Pawn, one step diagonal.',
       },
       {
-        prompt: 'The best pawn trick: reach the far side and it becomes a QUEEN. Go!',
-        board: { '2,1': 'p' },
-        hero: { c: 2, r: 1 },
+        prompt: 'Reach the far side and a Pawn becomes a Queen. One more step.',
+        show: 'p',
+        board: { '3,1': 'p' },
+        hero: { c: 3, r: 1 },
         goal: { type: 'promote' },
-        success: '✨ Your pawn became a Queen! Never give up on your pawns.',
-        wrongHint: 'One more step forward!',
+        success: 'Your Pawn is a Queen now. Never give up on your Pawns.',
+        wrongHint: 'One more step forward.',
       },
     ],
   },
@@ -113,23 +133,24 @@ const LESSONS: TutorialLesson[] = [
     id: 'rook',
     title: 'The Rook',
     icon: 'r',
-    intro: 'The Rook is a straight-line slider: up, down, left, right — as far as it wants.',
     tasks: [
       {
-        prompt: 'Slide your Rook all the way to the ⭐!',
-        board: { '0,3': 'r' },
-        hero: { c: 0, r: 3 },
+        prompt: 'The Rook slides in straight lines: up, down, left, right, as far as it likes. Slide to the star in one move.',
+        show: 'r',
+        board: { '0,7': 'r' },
+        hero: { c: 0, r: 7 },
         goal: { type: 'reach', star: { c: 0, r: 0 } },
-        success: 'Whoosh — one move, whole board. Rooks love open lines.',
-        wrongHint: 'Straight lines only — tap a blue dot.',
+        success: 'One move, the whole board. Rooks love open lines.',
+        wrongHint: 'Straight lines only. Tap a dot.',
       },
       {
-        prompt: 'Pieces cannot jump over others (only Knights can). Your own pawn blocks the way up — capture the red pawn instead!',
-        board: { '0,3': 'r', '0,2': 'p', '2,3': 'P' },
-        hero: { c: 0, r: 3 },
+        prompt: 'Pieces cannot jump over others (only the Knight can). Your own Pawn blocks the way up. Capture the red Pawn instead.',
+        show: 'r',
+        board: { '0,7': 'r', '0,5': 'p', '5,7': 'P' },
+        hero: { c: 0, r: 7 },
         goal: { type: 'capture', count: 1 },
-        success: 'Captured! Sliding pieces stop at the first thing in their path.',
-        wrongHint: 'The way up is blocked — slide sideways onto the red pawn.',
+        success: 'Captured. Sliding pieces stop at the first thing in their path.',
+        wrongHint: 'The way up is blocked. Slide sideways onto the red Pawn.',
       },
     ],
   },
@@ -137,23 +158,24 @@ const LESSONS: TutorialLesson[] = [
     id: 'bishop',
     title: 'The Bishop',
     icon: 'b',
-    intro: 'The Bishop slides diagonally, as far as it wants. It lives on one color forever.',
     tasks: [
       {
-        prompt: 'Slide your Bishop across the whole board to the ⭐!',
-        board: { '0,3': 'b' },
-        hero: { c: 0, r: 3 },
-        goal: { type: 'reach', star: { c: 3, r: 0 } },
-        success: 'Corner to corner in one move. Diagonals are powerful!',
-        wrongHint: 'Diagonals only — tap a blue dot.',
+        prompt: 'The Bishop slides diagonally, as far as it likes. Slide to the star.',
+        show: 'b',
+        board: { '2,7': 'b' },
+        hero: { c: 2, r: 7 },
+        goal: { type: 'reach', star: { c: 7, r: 2 } },
+        success: 'Corner to corner in one move. A Bishop stays on its colour forever.',
+        wrongHint: 'Diagonals only. Tap a dot.',
       },
       {
-        prompt: 'Catch the red pawn — diagonals only!',
-        board: { '1,3': 'b', '3,1': 'P' },
-        hero: { c: 1, r: 3 },
+        prompt: 'Catch the red Pawn. Diagonals only.',
+        show: 'b',
+        board: { '2,7': 'b', '6,3': 'P' },
+        hero: { c: 2, r: 7 },
         goal: { type: 'capture', count: 1 },
-        success: 'Got it! Bishops strike from far away.',
-        wrongHint: 'Follow the diagonal to the red pawn.',
+        success: 'Got it. Bishops strike from far away.',
+        wrongHint: 'Follow the diagonal to the red Pawn.',
       },
     ],
   },
@@ -161,24 +183,25 @@ const LESSONS: TutorialLesson[] = [
     id: 'queen',
     title: 'The Queen',
     icon: 'q',
-    intro: 'The Queen is Rook + Bishop in one lawbster: any direction, any distance.',
     tasks: [
       {
-        prompt: 'Any direction, any distance. Take the Queen to the ⭐!',
-        board: { '0,3': 'q' },
-        hero: { c: 0, r: 3 },
-        goal: { type: 'reach', star: { c: 3, r: 0 } },
-        success: 'The strongest piece on the board — protect her well.',
-        wrongHint: 'Straight OR diagonal — tap a blue dot.',
+        prompt: 'The Queen is a Rook and a Bishop in one: any direction, any distance. Take her to the star.',
+        show: 'q',
+        board: { '3,7': 'q' },
+        hero: { c: 3, r: 7 },
+        goal: { type: 'reach', star: { c: 7, r: 3 } },
+        success: 'The strongest piece on the board. Protect her.',
+        wrongHint: 'Straight or diagonal. Tap a dot.',
       },
       {
-        prompt: 'Show off: capture BOTH red pawns in just two moves!',
-        board: { '0,3': 'q', '0,0': 'P', '3,0': 'P' },
-        hero: { c: 0, r: 3 },
+        prompt: 'Capture both red Pawns in just two moves.',
+        show: 'q',
+        board: { '3,7': 'q', '3,0': 'P', '7,0': 'P' },
+        hero: { c: 3, r: 7 },
         goal: { type: 'capture', count: 2 },
         moveLimit: 2,
-        success: 'Double chomp! That is Queen power.',
-        wrongHint: 'Straight up to the first pawn, then straight across!',
+        success: 'Two captures, two moves. That is Queen power.',
+        wrongHint: 'Straight up to the first Pawn, then straight across.',
       },
     ],
   },
@@ -186,59 +209,62 @@ const LESSONS: TutorialLesson[] = [
     id: 'knight',
     title: 'The Knight',
     icon: 'n',
-    intro: 'The Knight jumps in an L shape — and it is the ONLY piece that can hop over others.',
     tasks: [
       {
-        prompt: 'Two steps one way, one step sideways — an L! Jump to the ⭐.',
-        board: { '0,3': 'n' },
-        hero: { c: 0, r: 3 },
-        goal: { type: 'reach', star: { c: 1, r: 1 } },
-        success: 'That is the L-jump. Tricky at first — soon your favorite.',
-        wrongHint: 'Knights only land on the L spots — tap a blue dot.',
+        prompt: 'The Knight jumps in an L: two steps one way, then one step sideways. Jump to the star.',
+        show: 'n',
+        board: { '1,7': 'n' },
+        hero: { c: 1, r: 7 },
+        goal: { type: 'reach', star: { c: 2, r: 5 } },
+        success: 'That is the L jump. Tricky at first, soon your favourite.',
+        wrongHint: 'Knights only land on the L spots. Tap a dot.',
       },
       {
-        prompt: 'A wall of your own pawns? No problem — Knights JUMP. Hop the wall and capture the red pawn!',
+        prompt: 'Boxed in by your own Pawns? Knights jump. Hop the wall and capture the red Pawn.',
+        show: 'n',
         board: {
-          '1,1': 'n',
-          '0,0': 'p', '1,0': 'p', '2,0': 'p', '0,1': 'p', '2,1': 'p', '0,2': 'p', '1,2': 'p', '2,2': 'p',
-          '3,0': 'P',
+          '4,7': 'n',
+          '3,6': 'p', '4,6': 'p', '5,6': 'p', '3,7': 'p', '5,7': 'p',
+          '5,5': 'P',
         },
-        hero: { c: 1, r: 1 },
+        hero: { c: 4, r: 7 },
         goal: { type: 'capture', count: 1 },
-        success: 'Boing! No wall can stop a Knight.',
-        wrongHint: 'Jump over the wall — land on the red pawn.',
+        success: 'No wall can stop a Knight.',
+        wrongHint: 'Jump over the wall and land on the red Pawn.',
       },
     ],
   },
   {
     id: 'king',
-    title: 'King, Check & Checkmate',
+    title: 'King, check, checkmate',
     icon: 'k',
-    intro: 'The King takes one careful step at a time. Lose him and you lose the game.',
     tasks: [
       {
-        prompt: 'Kings move 1 step in any direction. Walk your King to the ⭐ (it takes two moves).',
-        board: { '1,2': 'k' },
-        hero: { c: 1, r: 2 },
-        goal: { type: 'reach', star: { c: 3, r: 0 } },
-        success: 'Slow and steady — Kings never rush.',
-        wrongHint: 'One step at a time — tap a blue dot.',
+        prompt: 'The King takes one step in any direction. Walk him to the star. It takes two moves.',
+        show: 'k',
+        board: { '4,7': 'k' },
+        hero: { c: 4, r: 7 },
+        goal: { type: 'reach', star: { c: 4, r: 5 } },
+        success: 'Slow and steady. Kings never rush.',
+        wrongHint: 'One step at a time. Tap a dot.',
       },
       {
-        prompt: 'CHECK! The Red Rook attacks your King. You MUST move somewhere safe — tap a safe square!',
-        board: { '1,1': 'k', '3,1': 'R' },
-        hero: { c: 1, r: 1 },
+        prompt: 'CHECK. The Red Rook attacks your King along the bottom row. You must move him somewhere safe.',
+        show: 'R',
+        board: { '4,7': 'k', '0,7': 'R' },
+        hero: { c: 4, r: 7 },
         goal: { type: 'escape' },
-        success: 'Safe! When you hear "check", saving the King comes first.',
-        wrongHint: 'The Red Rook still sees that square — pick another!',
+        success: 'Safe. When you hear "check", saving the King comes first.',
+        wrongHint: 'The Red Rook still sees that square. Pick another.',
       },
       {
-        prompt: 'Now YOU win one. Checkmate = attacked King with no escape. Your King guards the corner — slide your Rook to finish it!',
-        board: { '3,3': 'r', '0,2': 'k', '0,0': 'K' },
-        hero: { c: 3, r: 3 },
+        prompt: 'Now you win one. Checkmate is an attacked King with no escape. Your King already guards the corner. Slide your Rook to finish it.',
+        show: 'r',
+        board: { '7,7': 'r', '1,2': 'k', '0,0': 'K' },
+        hero: { c: 7, r: 7 },
         goal: { type: 'mate' },
-        success: '🦞 CHECKMATE! That is how you win at Lawb Chess. School complete!',
-        wrongHint: 'Close — the Red King can still escape. Try again!',
+        success: 'CHECKMATE. That is how you win at Lawb Chess. School complete.',
+        wrongHint: 'Close. The Red King can still escape. Try again.',
       },
     ],
   },
@@ -282,7 +308,7 @@ function heroMoves(board: Board, from: Cell): Cell[] {
       const out: Cell[] = [];
       if (inBoard(from.c, from.r - 1) && !board[ck(from.c, from.r - 1)]) {
         out.push({ c: from.c, r: from.r - 1 });
-        if (from.r === 3 && !board[ck(from.c, from.r - 2)]) out.push({ c: from.c, r: from.r - 2 });
+        if (from.r === SIZE - 2 && !board[ck(from.c, from.r - 2)]) out.push({ c: from.c, r: from.r - 2 });
       }
       for (const dc of [-1, 1]) {
         const c = from.c + dc;
@@ -385,28 +411,18 @@ interface ChessTutorialProps {
 
 type Feedback = { text: string; tone: 'info' | 'good' | 'bad' } | null;
 
-/* Inline-style palette (survives the theme-toggle universal overrides). */
-const solid = (color: string): React.CSSProperties => ({
-  backgroundImage: `linear-gradient(${color}, ${color})`,
-});
-const PANEL_BG = solid('#101b30');
-const CELL_LIGHT = '#dbe5f2';
-const CELL_DARK = '#8fa9c9';
-const TEXT_MAIN = '#eef4fd';
-const TEXT_DIM = '#a8bad4';
-const GOLD = '#ffd478';
+const text: React.CSSProperties = { fontFamily: FONT, fontSize: 19, lineHeight: 1.15, color: LCD_DARK, backgroundImage: 'none' };
 
 export const ChessTutorial: React.FC<ChessTutorialProps> = ({ onClose, onPlayClawb }) => {
   const pieceImages = useMemo(() => getDefaultPieceSet().pieceImages, []);
   const [completed, setCompleted] = useState<Set<string>>(loadProgress);
-  const [lessonIdx, setLessonIdx] = useState<number | null>(null); // null = lesson map
+  const [lessonIdx, setLessonIdx] = useState<number | null>(null); // null = lesson list
   const [taskIdx, setTaskIdx] = useState(0);
   const [board, setBoard] = useState<Board>({});
   const [hero, setHero] = useState<Cell | null>(null);
   const [movesUsed, setMovesUsed] = useState(0);
   const [captured, setCaptured] = useState(0);
   const [feedback, setFeedback] = useState<Feedback>(null);
-  const [flash, setFlash] = useState(false);
   const [shake, setShake] = useState(false);
   const [locked, setLocked] = useState(false); // input freeze during success/reset pauses
 
@@ -421,14 +437,13 @@ export const ChessTutorial: React.FC<ChessTutorialProps> = ({ onClose, onPlayCla
     setHero(t.hero ? { ...t.hero } : null);
     setMovesUsed(0);
     setCaptured(0);
-    setFeedback({ text: t.prompt, tone: 'info' });
-    setFlash(false);
+    setFeedback(null);
     setShake(false);
     setLocked(false);
   }, []);
 
-  const nudge = useCallback((text: string) => {
-    setFeedback({ text, tone: 'bad' });
+  const nudge = useCallback((msg: string) => {
+    setFeedback({ text: msg, tone: 'bad' });
     setShake(true);
     window.setTimeout(() => setShake(false), 450);
   }, []);
@@ -436,7 +451,6 @@ export const ChessTutorial: React.FC<ChessTutorialProps> = ({ onClose, onPlayCla
   const finishTask = useCallback((successMsg: string) => {
     if (lessonIdx === null) return;
     setLocked(true);
-    setFlash(true);
     setFeedback({ text: successMsg, tone: 'good' });
     const l = LESSONS[lessonIdx];
     const isLastTask = taskIdx >= l.tasks.length - 1;
@@ -452,7 +466,7 @@ export const ChessTutorial: React.FC<ChessTutorialProps> = ({ onClose, onPlayCla
         });
         setLessonIdx(null);
       }
-    }, 1400);
+    }, 1600);
   }, [lessonIdx, taskIdx, loadTask]);
 
   const resetTask = useCallback((msg: string) => {
@@ -461,7 +475,7 @@ export const ChessTutorial: React.FC<ChessTutorialProps> = ({ onClose, onPlayCla
     setFeedback({ text: msg, tone: 'bad' });
     const li = lessonIdx;
     const ti = taskIdx;
-    window.setTimeout(() => loadTask(li, ti), 1100);
+    window.setTimeout(() => loadTask(li, ti), 1200);
   }, [lessonIdx, taskIdx, loadTask]);
 
   // Legal destinations for the current hero.
@@ -522,9 +536,9 @@ export const ChessTutorial: React.FC<ChessTutorialProps> = ({ onClose, onPlayCla
     }
 
     if (task.moveLimit && used >= task.moveLimit) {
-      return resetTask('Out of moves — let’s try that again!');
+      return resetTask('Out of moves. Try that one again.');
     }
-    setFeedback({ text: goal.type === 'reach' ? 'Good — keep going to the ⭐!' : 'Good move — keep going!', tone: 'info' });
+    setFeedback({ text: goal.type === 'reach' ? 'Good. Keep going to the star.' : 'Good. Keep going.', tone: 'info' });
   }, [task, hero, lessonIdx, board, captured, movesUsed, redAttacks, nudge, finishTask, resetTask]);
 
   const handleCellTap = useCallback((cell: Cell) => {
@@ -541,188 +555,146 @@ export const ChessTutorial: React.FC<ChessTutorialProps> = ({ onClose, onPlayCla
     if (dots.has(ck(cell.c, cell.r))) {
       handleMove(cell);
     } else if (board[ck(cell.c, cell.r)] && !(hero && cell.c === hero.c && cell.r === hero.r)) {
-      nudge('That one can’t move right now — follow the blue dots!');
+      nudge('That one cannot move right now. Follow the dots.');
     }
   }, [task, locked, board, dots, hero, nudge, finishTask, handleMove]);
 
-  // Escape-key closes the school.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
   const star = task && task.goal.type === 'reach' ? task.goal.star : null;
-  const inCheck = task?.goal.type === 'escape';
   const allDone = LESSONS.every((l) => completed.has(l.id));
 
-  /* ---------- render helpers ---------- */
+  /* ---------- render ---------- */
+
+  const pieceImg = (code: string, size: number) => (
+    <img src={pieceImages[code]} alt="" className="cschool-fig-inline" style={{ width: size, height: size }} />
+  );
 
   const renderBoard = () => (
-    <div className={`cschool-grid ${shake ? 'cschool-shake' : ''}`} role="group" aria-label="Practice board">
+    <div
+      className={`cschool-grid ${shake ? 'cschool-shake' : ''}`}
+      style={{ borderColor: LCD_DARK, backgroundImage: solid(LCD_WELL) }}
+      role="group"
+      aria-label="Lesson board"
+    >
       {Array.from({ length: SIZE * SIZE }, (_, i) => {
         const c = i % SIZE;
         const r = Math.floor(i / SIZE);
         const k = ck(c, r);
-        const piece = board[k];
+        const code = board[k];
         const isHero = !!hero && hero.c === c && hero.r === r;
-        const isDot = dots.has(k);
-        const cellBg = (r + c) % 2 === 0 ? CELL_LIGHT : CELL_DARK;
+        const isStar = !!star && star.c === c && star.r === r && !code;
+        const isDot = dots.has(k) && !isStar; // the star already marks that square
+        const light = (r + c) % 2 === 0;
         return (
           <button
             key={k}
             type="button"
             className="cschool-cell"
             style={{
-              ...solid(cellBg),
-              boxShadow: isHero
-                ? `inset 0 0 0 3px ${inCheck ? '#ff5a4d' : GOLD}`
-                : undefined,
+              backgroundImage: solid(light ? LCD : LCD_WELL),
+              boxShadow: isHero ? `inset 0 0 0 3px ${LCD_DARK}` : undefined,
               cursor: isDot || task?.goal.type === 'find' ? 'pointer' : 'default',
             }}
             onClick={() => handleCellTap({ c, r })}
-            aria-label={`Row ${r + 1} column ${c + 1}${piece ? ', occupied' : ''}`}
+            aria-label={`${'abcdefgh'[c]}${SIZE - r}${code ? ', occupied' : ''}`}
           >
-            {star && star.c === c && star.r === r && !piece && (
-              <span className="cschool-star" aria-hidden="true">⭐</span>
+            {isStar && (
+              <span className="cschool-star" style={{ color: LCD_DARK }} aria-hidden="true">★</span>
             )}
-            {piece && (
-              <span
-                className={`cschool-fig ${isHero && !locked ? 'cschool-fig-hero' : ''}`}
-                style={{ backgroundImage: `url(${pieceImages[piece]})` }}
-              />
+            {code && (
+              <span className="cschool-fig" style={{ backgroundImage: `url(${pieceImages[code]})` }} />
             )}
             {isDot && (
               <span
-                className="cschool-dot"
-                style={solid(isRed(piece) ? 'rgba(255, 90, 77, 0.85)' : 'rgba(64, 129, 222, 0.85)')}
+                className={`cschool-dot ${isRed(code) ? 'cschool-dot-capture' : ''}`}
+                style={isRed(code) ? { borderColor: LCD_ACCENT } : { backgroundImage: solid(LCD_DARK) }}
               />
             )}
           </button>
         );
       })}
-      {flash && <div className="cschool-flash" style={solid('rgba(72, 199, 116, 0.28)')} />}
     </div>
   );
 
   const renderLesson = () => {
     if (!lesson || !task) return null;
+    const pips = (
+      <span className="cschool-pips" aria-label={`Step ${taskIdx + 1} of ${lesson.tasks.length}`}>
+        {lesson.tasks.map((_, i) => (
+          <span
+            key={i}
+            className="cschool-pip"
+            style={{ borderColor: LCD, backgroundImage: i <= taskIdx ? solid(LCD) : 'none' }}
+          />
+        ))}
+      </span>
+    );
+    const fb = feedback;
     return (
-      <>
-        <div className="cschool-lesson-head">
-          <button
-            type="button"
-            className="cschool-linkbtn"
-            style={{ color: TEXT_DIM, ...solid('transparent') }}
-            onClick={() => setLessonIdx(null)}
-          >
-            ← Lessons
-          </button>
-          <div className="cschool-pips">
-            {lesson.tasks.map((_, i) => (
-              <span
-                key={i}
-                className="cschool-pip"
-                style={solid(i < taskIdx ? '#48c774' : i === taskIdx ? GOLD : '#33415c')}
-              />
-            ))}
-          </div>
-        </div>
-        <div className="cschool-lesson-title" style={{ color: TEXT_MAIN }}>
-          <img src={pieceImages[lesson.icon]} alt="" className="cschool-title-icon" />
-          {lesson.title}
+      <OcModule title={`教室 Lesson ${lessonIdx! + 1} · ${lesson.title}`} right={pips}>
+        <div className="cschool-prompt" style={text}>
+          {task.show && pieceImg(task.show, 34)}
+          <span>{task.prompt}</span>
         </div>
         {renderBoard()}
         <div
           className="cschool-feedback"
-          style={{
-            color: feedback?.tone === 'good' ? '#7ee2a1' : feedback?.tone === 'bad' ? '#ff9d94' : TEXT_MAIN,
-          }}
+          style={{ ...text, color: fb?.tone === 'bad' ? LCD_ACCENT : LCD_DARK, minHeight: 22 }}
           aria-live="polite"
         >
-          {feedback?.text}
+          {fb ? (fb.tone === 'good' ? `✓ ${fb.text}` : fb.text) : ' '}
         </div>
-      </>
+        <div className="cschool-keys">
+          <button type="button" style={ocBtnGhost} onClick={() => setLessonIdx(null)}>← Lessons</button>
+        </div>
+      </OcModule>
     );
   };
 
   const renderMap = () => (
-    <>
-      <div className="cschool-map-intro" style={{ color: TEXT_DIM }}>
-        Seven tiny lessons. Learn each lawbster by moving it — no reading required.
+    <OcModule title="教室 Chess School" right={<span>{completed.size}/{LESSONS.length}</span>}>
+      <div style={{ ...text, color: LCD_MID, marginBottom: 8 }}>
+        Seven short lessons. Learn each piece by moving it on the real board.
       </div>
-      <div className="cschool-map">
+      <div className="cschool-list" style={{ borderColor: LCD_MID }}>
         {LESSONS.map((l, i) => {
           const done = completed.has(l.id);
           return (
             <button
               key={l.id}
               type="button"
-              className="cschool-map-item"
-              style={{ ...solid(done ? '#15301f' : '#182540'), color: TEXT_MAIN }}
+              className="cschool-row"
+              style={{ ...text, borderColor: LCD_MID }}
               onClick={() => loadTask(i, 0)}
             >
-              <img src={pieceImages[l.icon]} alt="" className="cschool-map-icon" />
-              <span className="cschool-map-label">
-                <span className="cschool-map-num" style={{ color: TEXT_DIM }}>Lesson {i + 1}</span>
-                {l.title}
+              {pieceImg(l.icon, 30)}
+              <span className="cschool-row-label">
+                <span style={{ color: LCD_MID }}>Lesson {i + 1}</span> {l.title}
               </span>
-              <span className="cschool-map-check" style={{ color: done ? '#48c774' : '#33415c' }}>
-                {done ? '✓' : '›'}
-              </span>
+              <span style={{ color: done ? LCD_DARK : LCD_MID }}>{done ? '✓' : '›'}</span>
             </button>
           );
         })}
-        <div
-          className="cschool-boss"
-          style={{ ...solid(allDone ? '#3a2c10' : '#182540'), color: TEXT_MAIN }}
-        >
-          <span className="cschool-boss-emoji" aria-hidden="true">🦞</span>
-          <span className="cschool-map-label">
-            <span className="cschool-map-num" style={{ color: allDone ? GOLD : TEXT_DIM }}>
-              {allDone ? 'Graduation unlocked!' : 'Graduation'}
-            </span>
-            Beat Clawb the robot lawbster on Easy
-          </span>
-          {onPlayClawb && (
-            <button
-              type="button"
-              className="cschool-boss-btn"
-              style={{ ...solid(GOLD), color: '#20293c' }}
-              onClick={onPlayClawb}
-            >
-              Play Clawb
-            </button>
-          )}
-        </div>
       </div>
-    </>
+      <div className="cschool-grad" style={{ ...text, borderColor: LCD_MID }}>
+        <span>
+          <span style={{ color: LCD_MID }}>Graduation</span> Beat Clawb on easy.
+          {allDone ? ' You are ready.' : ''}
+        </span>
+        {onPlayClawb && (
+          <button type="button" style={allDone ? ocBtnPrimary : ocBtnSecondary} onClick={onPlayClawb}>
+            Play Clawb · easy
+          </button>
+        )}
+      </div>
+      <div className="cschool-keys">
+        <button type="button" style={ocBtnGhost} onClick={onClose}>← Chess home</button>
+      </div>
+    </OcModule>
   );
 
   return (
-    <div className="cschool-backdrop" style={solid('rgba(4, 8, 16, 0.82)')} onClick={onClose}>
-      <div
-        className="cschool-panel"
-        style={{ ...PANEL_BG, color: TEXT_MAIN }}
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Lawbster Chess School"
-      >
-        <div className="cschool-head">
-          <div className="cschool-title" style={{ color: GOLD }}>🎓 Lawbster Chess School</div>
-          <button
-            type="button"
-            className="cschool-close"
-            style={{ color: TEXT_MAIN, ...solid('transparent') }}
-            onClick={onClose}
-            aria-label="Close tutorial"
-          >
-            ✕
-          </button>
-        </div>
-        {lessonIdx === null ? renderMap() : renderLesson()}
-      </div>
+    <div className="cschool" aria-label="Lawbster Chess School">
+      {lessonIdx === null ? renderMap() : renderLesson()}
     </div>
   );
 };
