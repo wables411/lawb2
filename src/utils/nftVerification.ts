@@ -2,11 +2,12 @@
 const PIXELAWBS_CONTRACT_ADDRESS = '0x2d278e95b2fC67D4b27a276807e24E479D9707F6';
 
 // Browser-safe Ethereum RPC. eth.llamarpc.com was removed here — it fails the
-// CORS preflight from the browser, so every piece-set ownership check logged a
-// net::ERR_FAILED. Prefer the configured mainnet RPC, else a CORS-enabled public one.
+// CORS preflight from the browser. rpc.ankr.com now 401s keyless requests, so every
+// piece-set ownership check logged "Unauthorized" (owner console, 2026-10-06). This is a
+// single balanceOf read, so publicnode (the vetted mainnet read endpoint in wagmi.ts) fits.
 const ETH_RPC_URL =
   (import.meta.env.VITE_MAINNET_RPC_URL as string | undefined)?.trim() ||
-  'https://rpc.ankr.com/eth';
+  'https://ethereum-rpc.publicnode.com';
 
 // ERC-721 balanceOf function ABI
 const ERC721_BALANCE_ABI = [

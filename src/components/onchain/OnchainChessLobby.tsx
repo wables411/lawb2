@@ -225,19 +225,21 @@ export const OnchainChessLobby: React.FC<OnchainChessLobbyProps> = ({ onEnterGam
       width: '100%', maxWidth: 520, margin: '0 auto', flexShrink: 0, boxSizing: 'border-box',
       fontFamily: FONT, color: C.ink, backgroundImage: 'none',
     }}>
-      {/* header */}
+      {/* header: the page chips live here so the Create page fits the desktop screen without
+          the fit hook zooming it (every page then shares one scale). The disconnected notice
+          is the device's status bar, not a box in the screen. */}
       <OcArenaHeader title="Lobby" right={<>
-        {myGlobalElo !== null && <OcPill>Global ELO {myGlobalElo}</OcPill>}
-        <OcPill tone={deployedHere ? 'cyan' : 'gold'}>{chainName}</OcPill>
+        {myGlobalElo !== null && <OcPill>ELO {myGlobalElo}</OcPill>}
+        {([
+          ['create', 'Create'],
+          ['open', `Open matches${openMatches && openMatches.length > 0 ? ` · ${openMatches.length}` : ''}`],
+          ['code', 'By code'],
+        ] as const).map(([k, label]) => (
+          <button key={k} type="button" onClick={() => setPage(k)} style={ocChip(page === k)}>{label}</button>
+        ))}
       </>} />
 
-      {/* connection / chain gate */}
-      {!isConnected && (
-        <div style={{ fontSize: 19, color: C.gold, backgroundImage: 'none',
-          border: `2px solid ${C.goldline}`, padding: '8px 12px' }}>
-          Connect your wallet to create or join a wager.
-        </div>
-      )}
+      {/* chain gate */}
       {isConnected && !deployedHere && (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap',
           fontSize: 19, color: C.ink, backgroundImage: 'none',
@@ -250,19 +252,10 @@ export const OnchainChessLobby: React.FC<OnchainChessLobbyProps> = ({ onEnterGam
       )}
 
       {/* one module per screen, like the handheld's menu pages — nothing on the LCD scrolls */}
-      <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
-        {([
-          ['create', 'Create'],
-          ['open', `Open matches${openMatches && openMatches.length > 0 ? ` · ${openMatches.length}` : ''}`],
-          ['code', 'By code'],
-        ] as const).map(([k, label]) => (
-          <button key={k} type="button" onClick={() => setPage(k)} style={ocChip(page === k)}>{label}</button>
-        ))}
-      </div>
 
       {/* create a wager */}
       {page === 'create' && (
-      <OcModule title="赌注 Create a wager" style={{ opacity: createDisabled && isConnected && !deployedHere ? 0.55 : 1 }}>
+      <OcModule title="赌注 Create a wager" right={<span>{chainName}</span>} style={{ opacity: createDisabled && isConnected && !deployedHere ? 0.55 : 1 }}>
 
         {/* chain picker — outside the fieldset so it stays usable from an unsupported chain */}
         <FieldLabel>Chain</FieldLabel>
@@ -295,15 +288,16 @@ export const OnchainChessLobby: React.FC<OnchainChessLobbyProps> = ({ onEnterGam
             </button>
           </div>
 
-          {/* amount (token/native wagers) */}
+          {/* amount + time control share a row on the landscape screen and wrap on phones */}
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-start', marginBottom: 9 }}>
           {!isNft && (
-            <div style={{ marginBottom: 9 }}>
+            <div style={{ flex: '2 1 200px', minWidth: 0 }}>
               <FieldLabel>Amount — each player stakes</FieldLabel>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, backgroundImage: C.inset,
                 border: `2px solid ${C.line2}`, padding: '2px 10px' }}>
                 <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal"
                   style={{ flex: 1, minWidth: 0, background: 'transparent', border: 0, outline: 'none',
-                    color: C.ink, fontFamily: FONT, fontSize: 32, lineHeight: 1.1 }} />
+                    color: C.ink, fontFamily: FONT, fontSize: 26, lineHeight: 1.1 }} />
                 <span style={{ fontFamily: FONT, fontSize: 20, color: C.gold }}>{unitLabel}</span>
               </div>
               {activeChip === 'custom' && (
@@ -317,7 +311,7 @@ export const OnchainChessLobby: React.FC<OnchainChessLobbyProps> = ({ onEnterGam
 
           {/* NFT wager fields */}
           {isNft && (
-            <div style={{ marginBottom: 9, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ flex: '1 1 100%', display: 'flex', flexDirection: 'column', gap: 8 }}>
               <FieldLabel>NFT wager</FieldLabel>
               <div style={{ display: 'flex', gap: 7 }}>
                 <button type="button" onClick={() => setWagerType('erc721')} style={ocChip(wagerType === 'erc721')}>ERC-721</button>
@@ -341,8 +335,9 @@ export const OnchainChessLobby: React.FC<OnchainChessLobbyProps> = ({ onEnterGam
           )}
 
           {/* time control — labels sit ABOVE the inputs so they can't overflow the box */}
+          <div style={{ flex: '1 1 190px', minWidth: 0 }}>
           <FieldLabel>Time control</FieldLabel>
-          <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+          <div style={{ display: 'flex', gap: 8 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={timeSubLabel}>Minutes each</div>
               <div style={timeInputBox}>
@@ -355,6 +350,8 @@ export const OnchainChessLobby: React.FC<OnchainChessLobbyProps> = ({ onEnterGam
                 <input value={increment} onChange={(e) => setIncrement(e.target.value)} inputMode="numeric" style={timeInput} />
               </div>
             </div>
+          </div>
+          </div>
           </div>
 
           <button type="button" onClick={create} disabled={busy} style={{ ...ocBtnPrimary, width: '100%' }}>

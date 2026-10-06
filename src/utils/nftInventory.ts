@@ -11,10 +11,12 @@ const ERC721_ABI = [
 
 // RPC endpoints for Ethereum mainnet. eth.llamarpc.com dropped — it fails the
 // browser CORS preflight (net::ERR_FAILED), so it only ever burned a retry slot.
+// rpc.ankr.com dropped 2026-10-06 — it now 401s keyless requests, so it burned one too.
+// This file reads logs, which publicnode 403s, so blockscout stays first (see wagmi.ts).
 const ETHEREUM_RPC_ENDPOINTS = [
-  'https://rpc.ankr.com/eth',
   'https://eth.blockscout.com/api/eth-rpc',
   'https://eth-mainnet.public.blastapi.io',
+  'https://ethereum-rpc.publicnode.com',
 ];
 
 const LOG_CHUNK_BLOCKS = 100_000;
