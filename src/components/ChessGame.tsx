@@ -12,7 +12,6 @@ import {
 } from '../firebaseLeaderboard';
 import { getDisplayName } from '../utils/displayName';
 import { firebaseProfiles } from '../firebaseProfiles';
-import { getCollectionNFTs } from '../mint';
 // Removed blocking connection test - loading data directly with timeout
 // Classic Base PvP (ChessMultiplayer + firebaseChess move transport) removed 2026-07-23:
 // PvP is on-chain only (LawbChess contract, Arbitrum) — see src/components/onchain/.
@@ -81,7 +80,7 @@ const dlog = (...args: unknown[]): void => { if (import.meta.env.DEV) console.in
 // never produced an image. Scatter (pixelawbs) works; a local sticker is the
 // fallback if even that fails. Restore the OpenSea entries once the key/slugs are fixed.
 const AI_NFT_COLLECTIONS = [
-  { id: 'pixelawbs', name: 'Pixelawbsters', api: 'scatter', slug: 'pixelawbs' },
+  { id: 'pixelawbs', name: 'Pixelawbsters', address: '0x2d278e95b2fC67D4b27a276807e24E479D9707F6', supply: 1148 },
 ];
 const AI_PROFILE_FALLBACK = '/images/sticker4.png';
 
@@ -1443,21 +1442,19 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
       const aiCollectionPool = preferredCollections.length > 0 ? preferredCollections : AI_NFT_COLLECTIONS;
       const randomCollection = aiCollectionPool[Math.floor(Math.random() * aiCollectionPool.length)];
       dlog('[AI_PROFILE] Fetching random NFT from collection:', randomCollection);
-      
-      // Scatter is the only working AI-avatar source (see AI_NFT_COLLECTIONS note).
-      const resp = await getCollectionNFTs(randomCollection.slug, 1, 50);
-      const nfts = resp.data;
-      
-      if (nfts && nfts.length > 0) {
-        const randomNft = nfts[Math.floor(Math.random() * nfts.length)];
-        // shrunk first: a 22px avatar does not need the full-size NFT, and the image proxy
-        // (the fallback when the IPFS gateway blocks the browser) 413s the big originals
-        const rawImageUrl = randomNft.image_url_shrunk || randomNft.image || randomNft.image_url;
-        const imageUrl = typeof rawImageUrl === 'string' ? ipfsToHttp(rawImageUrl) : '';
-        setAiProfilePic(imageUrl || AI_PROFILE_FALLBACK);
-      } else {
-        setAiProfilePic(AI_PROFILE_FALLBACK);
-      }
+
+      // One random token through the site's Alchemy function: its CDN thumbnail is the only
+      // Pixelawb image a browser can actually show. Scatter's image host 429s browsers, the
+      // IPFS gateways send Cross-Origin-Resource-Policy, and the originals are too big for
+      // the image proxy (owner console + live test, 2026-10-06).
+      const tokenId = 1 + Math.floor(Math.random() * randomCollection.supply);
+      const resp = await fetch(
+        `/.netlify/functions/alchemy-nft?contractAddress=${encodeURIComponent(randomCollection.address)}&chain=ethereum&tokenId=${tokenId}`,
+      );
+      if (!resp.ok) throw new Error(`alchemy-nft ${resp.status}`);
+      const data = await resp.json() as { image?: { thumbnailUrl?: string; cachedUrl?: string } };
+      const imageUrl = data.image?.thumbnailUrl || data.image?.cachedUrl || '';
+      setAiProfilePic(imageUrl || AI_PROFILE_FALLBACK);
     } catch {
       // Avatar is cosmetic — fall back to the local sticker, no console noise.
       setAiProfilePic(AI_PROFILE_FALLBACK);
