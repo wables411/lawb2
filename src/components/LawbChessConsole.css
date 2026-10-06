@@ -356,6 +356,20 @@
   border: 3px solid var(--lcd-dark);
   box-sizing: content-box;
 }
+/* ChessGame.css phone media queries give every square min-width/height 44–50px, so 8 rows
+   need 352px+ while the board above is sized to the screen (under 300px on a phone): the grid
+   overflowed and the LCD clipped the player's own ranks. Inside the device, squares size from
+   the grid (1fr) only. */
+.chess-page-simple .lc-page .lc-lcd .chess-game .chessboard .square {
+  min-width: 0 !important;
+  min-height: 0 !important;
+}
+.chess-page-simple .lc-page .lc-lcd .chess-game .chessboard {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+}
 
 
 /* no leftover frames from ChessGame.css around the practice views */
