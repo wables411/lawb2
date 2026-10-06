@@ -31,7 +31,7 @@ import Popup from './Popup';
 import { PlayerProfile } from './PlayerProfile';
 import { HowToContent } from './HowToContent';
 import { ChessTutorial } from './ChessTutorial';
-import { OcModule, ocBtnPrimary, ocBtnSecondary, FONT as LCD_FONT, LCD_DARK, LCD_MID } from './onchain/onchainUi';
+import { OcModule, FieldLabel, ocChip, ocBtnPrimary, ocBtnSecondary, FONT as LCD_FONT, LCD_DARK, LCD_MID } from './onchain/onchainUi';
 import { ThemeToggle } from './ThemeToggle';
 import { ChessChat } from './ChessChat';
 import { debugIngest } from '../utils/debugIngest';
@@ -487,7 +487,6 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
   // Add piece set selection state
   const [selectedPieceSet, setSelectedPieceSet] = useState<ChessPieceSet>(getDefaultPieceSet());
   const [showPieceSetSelector, setShowPieceSetSelector] = useState(false);
-  const [showPieceSetDropdown, setShowPieceSetDropdown] = useState(false);
   const [collectionInventory, setCollectionInventory] = useState(EMPTY_NFT_INVENTORY);
   const [isLoadingCollectionPerks, setIsLoadingCollectionPerks] = useState(false);
   const [collectionPerksError, setCollectionPerksError] = useState<string | null>(null);
@@ -1781,118 +1780,47 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
   };
 
 
-  const renderPieceSetSelector = () => {
-    const handlePieceSetSelect = (pieceSet: ChessPieceSet) => {
-      setSelectedPieceSet(pieceSet);
-      setShowPieceSetDropdown(false);
-    };
-
-    const getPieceSetDisplayName = (pieceSetId: string) => {
-      if (pieceSetId === 'lawbstation') return 'Lawbstation Chess Set';
-      if (pieceSetId === 'pixelawbs') return 'Pixelawbs Chess Set';
-      return 'Select Chess Set';
-    };
-
-    const availablePieceSets = CHESS_PIECE_SETS.filter((pieceSet) =>
-      collectionPerks.unlockedPieceSetIds.includes(pieceSet.id),
-    );
-    const lockedPieceSets = CHESS_PIECE_SETS.filter(
-      (pieceSet) => !collectionPerks.unlockedPieceSetIds.includes(pieceSet.id),
-    );
-
+  // The one practice setup screen, on the LCD: piece set, difficulty, start. PvP and
+  // Chess Home are keys on the device, so they are not repeated here.
+  const renderPracticeSetup = () => {
+    const setName = (id: string) => (id === 'pixelawbs' ? 'Pixelawbs' : 'Lawbstation');
+    const unlocked = (id: string) => collectionPerks.unlockedPieceSetIds.includes(id);
+    const row: React.CSSProperties = { display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 };
+    const note: React.CSSProperties = { fontFamily: LCD_FONT, fontSize: 17, color: LCD_MID, backgroundImage: 'none' };
     return (
-      <div className="piece-set-selection-row" style={{ justifyContent: 'center' }}>
-        <div className="piece-set-controls-col">
-          <div className="piece-set-selection-panel single-setup-panel">
-            <h2 className="single-setup-title">Single Player Setup</h2>
-            <p className="single-setup-subtitle">
-              {isMobile ? 'Pick your set and difficulty, then start.' : 'Pick your chess set, choose difficulty, and start your match.'}
-            </p>
-
-            <div className="single-setup-perks">
-              <div className="single-setup-perks-title">Chess Title: {collectionPerks.playerTitle}</div>
-              {!isMobile && (
-                <div>
-                  Collection score: {collectionPerks.weightedHoldingsScore} | Total NFTs tracked: {collectionPerks.totalNfts}
-                </div>
-              )}
-              {isLoadingCollectionPerks && (
-                <div className="single-setup-perks-note">Syncing collection perks...</div>
-              )}
-              {collectionPerksError && (
-                <div className="single-setup-perks-error">{collectionPerksError}</div>
-              )}
-            </div>
-
-            <div className="single-setup-block">
-              <h3>Select Chess Set</h3>
-              <div style={{ display: 'flex', justifyContent: 'center' }}>
-                <div style={{ position: 'relative', minWidth: '220px', width: '100%', maxWidth: '320px' }}>
-                  <button
-                    type="button"
-                    onClick={() => setShowPieceSetDropdown(!showPieceSetDropdown)}
-                    className="single-setup-dropdown-btn"
-                  >
-                    {getPieceSetDisplayName(selectedPieceSet.id)}
-                    <span style={{ float: 'right' }}>{showPieceSetDropdown ? '▲' : '▼'}</span>
-                  </button>
-
-                  {showPieceSetDropdown && (
-                    <div className="single-setup-dropdown-menu">
-                      {availablePieceSets.map((pieceSet) => (
-                        <div
-                          key={pieceSet.id}
-                          onClick={() => handlePieceSetSelect(pieceSet)}
-                          className="single-setup-dropdown-item"
-                        >
-                          {getPieceSetDisplayName(pieceSet.id)}
-                        </div>
-                      ))}
-                      {lockedPieceSets.map((pieceSet) => (
-                        <div
-                          key={`locked-${pieceSet.id}`}
-                          className="single-setup-dropdown-item locked"
-                        >
-                          {getPieceSetDisplayName(pieceSet.id)} (NFT Required)
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="single-setup-block">
-              <h3>Select Difficulty</h3>
-              <div className="single-setup-difficulty-row">
+      <div className="chess-practice-setup" style={{ width: '100%', maxWidth: 560, margin: '0 auto', backgroundImage: 'none' }}>
+        <OcModule title="練習 Practice vs Clawb">
+          <FieldLabel>Piece set</FieldLabel>
+          <div style={row}>
+            {CHESS_PIECE_SETS.map((set) => {
+              const on = selectedPieceSet.id === set.id;
+              const open = unlocked(set.id);
+              return (
                 <button
-                  className={`single-setup-difficulty-btn ${difficulty === 'easy' ? 'selected' : ''}`}
-                  onClick={() => setDifficulty('easy')}
+                  key={set.id}
+                  type="button"
+                  disabled={!open}
+                  style={{ ...ocChip(on), opacity: open ? 1 : 0.5, cursor: open ? 'pointer' : 'default' }}
+                  onClick={() => open && setSelectedPieceSet(set)}
+                  title={open ? undefined : 'Hold a Pixelawb to unlock'}
                 >
-                  Easy Mode
+                  {setName(set.id)}{open ? '' : ' · NFT'}
                 </button>
-                <button
-                  className={`single-setup-difficulty-btn ${difficulty === 'hard' ? 'selected' : ''}`}
-                  onClick={() => setDifficulty('hard')}
-                >
-                  Hard Mode
-                </button>
-              </div>
-            </div>
-
-            <div className={`single-setup-actions ${isMobile ? 'single-setup-actions-mobile' : ''}`}>
-              <button className="single-setup-start-btn" onClick={() => { startGame(); }}>
-                Start Match
-              </button>
-              <button className="single-setup-back-btn" onClick={() => { setShowPieceSetSelector(false); }}>
-                Back to Chess Home
-              </button>
-              <button className="single-setup-howto-btn" onClick={openHowToGuide}>
-                How To + Piece Key
-              </button>
-            </div>
+              );
+            })}
           </div>
-        </div>
+          <FieldLabel>Difficulty</FieldLabel>
+          <div style={row}>
+            <button type="button" style={ocChip(difficulty === 'easy')} onClick={() => setDifficulty('easy')}>Easy</button>
+            <button type="button" style={ocChip(difficulty === 'hard')} onClick={() => setDifficulty('hard')}>Hard · Stockfish</button>
+          </div>
+          {collectionPerksError && <div style={{ ...note, marginBottom: 8 }}>{collectionPerksError}</div>}
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 4 }}>
+            <button type="button" style={ocBtnPrimary} onClick={() => { startGame(); }}>Start match</button>
+            <button type="button" style={ocBtnSecondary} onClick={() => { setShowPieceSetSelector(false); setShowTutorial(true); }}>Learn chess</button>
+            <button type="button" style={ocBtnSecondary} onClick={openHowToGuide}>Piece key</button>
+          </div>
+        </OcModule>
       </div>
     );
   };
@@ -2451,8 +2379,8 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
     // ... existing promotion logic ...
   };
 
-  // Show home/mode selection UI if not in a game and not picking difficulty or piece set
-  if (!showGame && !showDifficulty && !showPieceSetSelector) {
+  // Not in a game: the practice setup screen (or the Chess School) on the LCD
+  if (!showGame && !showDifficulty) {
     return (
       <div className={`chess-game ${isMobile ? 'mobile mobile-device' : 'desktop'}`}>
         {/* Chess School is a view on the LCD in place of the home screen, not a modal over it */}
@@ -2467,142 +2395,8 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
             }}
           />
         ) : (
-        <div className={`game-stable-layout home-view ${isMobile ? 'mobile' : 'desktop'}`}>
-          {/* Desktop sidebar removed - using menu popup and windows instead */}
-          <div className="center-area">
-          </div>
-          <div className={`game-mode-panel-streamlined ${isMobile ? 'mobile-pregame-panel' : ''}`}>
-            {/* Status Display and Network Switching - Visible on mobile with compact styling */}
-            <div className="home-status-card" style={{ 
-              textAlign: 'center', 
-              marginBottom: isMobile ? '4px' : '20px',
-              marginTop: isMobile ? '0px' : '0px',
-              padding: isMobile ? '4px 8px' : '10px',
-              backgroundColor: '#000000',
-              border: '2px outset #fff',
-              borderRadius: '4px',
-              display: 'block', /* Always visible */
-              fontSize: isMobile ? '11px' : '14px',
-              lineHeight: isMobile ? '1.2' : 'normal'
-            }}>
-              <div className="home-status-text" style={{ 
-                color: '#ff0000', 
-                fontSize: isMobile ? '11px' : '14px', 
-                fontWeight: 'bold',
-                marginBottom: isMobile ? '4px' : '10px',
-                lineHeight: isMobile ? '1.2' : 'normal'
-              }}>
-                {status}
-              </div>
-              {showGame && gameState === 'active' && gameMode === 'ai' && timeoutCountdown > 0 && (
-                <div className={`timer-display ${timeoutCountdown < 60 ? 'timer-warning' : ''} ${timeoutCountdown < 15 ? 'timer-critical' : ''}`} style={{
-                  color: timeoutCountdown < 15 ? '#ff0000' : timeoutCountdown < 60 ? '#ff8800' : '#000080',
-                  fontSize: '12px',
-                  fontWeight: 'bold',
-                  fontFamily: 'Courier New, monospace',
-                  marginTop: '5px'
-                }}>
-                  {isMobile ? formatCountdown(timeoutCountdown) : `Time: ${formatCountdown(timeoutCountdown)}`}
-                </div>
-              )}
-              {/* Chain switching no longer required for single-player - any EVM chain works */}
-            </div>
-
-            {isMobile ? (
-              <div className="setup-quick-guide setup-quick-guide-mobile">
-                <p>Choose mode, then continue to setup. PvP wagers run fully on-chain.</p>
-                <button
-                  type="button"
-                  className="setup-guide-btn"
-                  onClick={() => setShowTutorial(true)}
-                >
-                  🎓 Learn Chess
-                </button>
-                <button
-                  type="button"
-                  className="setup-guide-btn"
-                  onClick={openHowToGuide}
-                >
-                  How To + Piece Key
-                </button>
-              </div>
-            ) : (
-              <div className="setup-quick-guide">
-                <div className="setup-quick-guide-header">
-                  <h3>Lawb Chess Beta 3000 Setup</h3>
-                  <button
-                    type="button"
-                    className="setup-guide-btn"
-                    onClick={() => setShowTutorial(true)}
-                  >
-                    🎓 Learn Chess
-                  </button>
-                  <button
-                    type="button"
-                    className="setup-guide-btn"
-                    onClick={openHowToGuide}
-                  >
-                    Open Full How To
-                  </button>
-                </div>
-                <p>Play VS AI immediately, or jump to PvP for on-chain wager matches on Arbitrum, Ethereum &amp; Base.</p>
-              </div>
-            )}
-            
-            <div className={`mode-selection-compact ${isMobile ? 'mobile-stack' : ''}`}>
-              <button 
-                className={`mode-btn-compact chess-primary-btn ${gameMode === 'ai' ? 'selected' : ''}`}
-                onClick={() => setGameMode('ai')}
-              >
-                VS AI
-              </button>
-              {onOpenPvp && (
-                <button
-                  className="mode-btn-compact chess-primary-btn"
-                  onClick={onOpenPvp}
-                >
-                  PvP ⛓
-                </button>
-              )}
-            </div>
-            {gameMode === GameMode.AI && (
-              <button className="start-btn-compact chess-primary-btn" onClick={() => {
-                // Show unified setup screen
-                setShowPieceSetSelector(true);
-              }}>
-                Start Match
-              </button>
-            )}
-            {!isMobile && (
-              <>
-                <div className="help-section-compact visible-howto-panel">
-                  <HowToContent onStartTutorial={() => setShowTutorial(true)} />
-                </div>
-                {/* Chessboards GIF */}
-                <div style={{
-                  textAlign: 'center',
-                  marginTop: '8px',
-                  marginBottom: '20px',
-                  paddingBottom: '0px'
-                }}>
-                  <img
-                    src="/images/chessboards.gif"
-                    alt="Chessboards Animation"
-                    style={{
-                      maxWidth: '60%',
-                      width: '60%',
-                      height: 'auto',
-                      borderRadius: '0px',
-                      boxShadow: 'none',
-                      boxSizing: 'border-box'
-                    }}
-                  />
-                </div>
-              </>
-            )}
-            {/* Sidebar toggle buttons removed - use menu button instead */}
-          </div>
-        </div>
+          /* one practice setup screen: set, difficulty, start — the device keys carry PvP and home */
+          renderPracticeSetup()
         )}
 
         {/* Mobile Sidebar Popup - Home View */}
@@ -3583,7 +3377,7 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
               {/* Desktop game controls removed - use menu button instead */}
             </div>
           ) : showPieceSetSelector ? (
-            renderPieceSetSelector()
+            renderPracticeSetup()
           ) : (
             <div className={`game-mode-panel-streamlined ${isMobile ? 'mobile-pregame-panel' : ''}`}>
               <div className={`mode-selection-compact ${isMobile ? 'mobile-stack' : ''}`}>
