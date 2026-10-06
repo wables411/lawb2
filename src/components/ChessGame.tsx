@@ -31,6 +31,7 @@ import Popup from './Popup';
 import { PlayerProfile } from './PlayerProfile';
 import { HowToContent } from './HowToContent';
 import { ChessTutorial } from './ChessTutorial';
+import { OcModule, ocBtnPrimary, ocBtnSecondary, FONT as LCD_FONT, LCD_DARK, LCD_MID } from './onchain/onchainUi';
 import { ThemeToggle } from './ThemeToggle';
 import { ChessChat } from './ChessChat';
 import { debugIngest } from '../utils/debugIngest';
@@ -2137,6 +2138,8 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
   // Add state for victory/defeat animation
   const [showVictory, setShowVictory] = useState(false);
   const [showDefeat, setShowDefeat] = useState(false);
+  const [showDraw, setShowDraw] = useState(false);
+  const resultOutcome: 'win' | 'loss' | 'draw' | null = showVictory ? 'win' : showDefeat ? 'loss' : showDraw ? 'draw' : null;
   const [gameStartTime, setGameStartTime] = useState<number | null>(null);
   const [defeatDelayActive, setDefeatDelayActive] = useState(false);
 
@@ -2159,7 +2162,6 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
         playSound('victory');
         setShowVictory(true);
         setVictoryCelebration(true);
-        triggerVictoryCelebration();
         void updateScore('win');
         handleVsClawbGameEnd('blue', 'checkmate');
         setShowLeaderboardUpdated(true);
@@ -2183,6 +2185,7 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
       dlog('[GAME END] DRAW', { stalemate: chess.isStalemate(), draw: chess.isDraw() });
       setGameState('stalemate');
       setStatus('Draw.');
+      setShowDraw(true);
       void updateScore('draw');
       handleVsClawbGameEnd('draw', chess.isStalemate() ? 'stalemate' : 'draw');
       setShowLeaderboardUpdated(true);
@@ -2203,13 +2206,16 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
   const clearCelebration = () => {
     setShowVictory(false);
     setShowDefeat(false);
+    setShowDraw(false);
     setDefeatDelayActive(false);
     setGameStartTime(null);
   };
 
+  // "Try again" / "New match" on the result view: fresh board, same difficulty and piece set.
   const handleNewGame = () => {
     clearCelebration();
     resetGame();
+    startGame();
   };
 
   const handleBackToMenu = () => {
@@ -2254,6 +2260,52 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
       wager: null
     };
   };
+
+  // Match result as an LCD view: one module in the device's own grammar, no overlay.
+  const renderResultView = (outcome: 'win' | 'loss' | 'draw') => {
+    const stats = getGameStats();
+    const title = outcome === 'win' ? '勝利 Victory' : outcome === 'loss' ? '敗北 Defeat' : '和局 Draw';
+    const how = outcome === 'draw' ? (gameState === 'stalemate' ? 'Stalemate' : 'Draw') : 'Checkmate';
+    const verdict = outcome === 'win' ? 'You win' : outcome === 'loss' ? 'Clawb wins' : 'No winner';
+    const opponent = `Clawb · ${difficulty === 'hard' ? 'hard' : 'easy'}`;
+    const row: React.CSSProperties = {
+      display: 'flex', justifyContent: 'space-between', gap: 12, padding: '5px 0',
+      borderBottom: `1px solid ${LCD_MID}`, fontFamily: LCD_FONT, fontSize: 19, color: LCD_DARK, backgroundImage: 'none',
+    };
+    return (
+      <div className="chess-result-view" style={{ width: '100%', maxWidth: 560, margin: '0 auto', backgroundImage: 'none' }}>
+        <OcModule title={title} right={<span>{how}</span>}>
+          <div style={row}><span>You</span><span>Blue</span></div>
+          <div style={row}><span>Opponent</span><span>{opponent}</span></div>
+          <div style={row}><span>Result</span><span>{verdict}</span></div>
+          {stats && <div style={row}><span>Time</span><span>{stats.duration}</span></div>}
+          <div style={{ ...row, flexDirection: 'column', gap: 4, borderBottom: 0 }}>
+            <span>Moves · {moveHistory.length}</span>
+            <span style={{ fontSize: 17, color: LCD_MID, lineHeight: 1.3, wordBreak: 'break-word' }}>
+              {moveHistory.length ? moveHistory.join(' ') : 'none'}
+            </span>
+          </div>
+          <div style={{ display: 'flex', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
+            <button type="button" style={ocBtnPrimary} onClick={handleNewGame}>
+              {outcome === 'loss' ? 'Try again' : 'New match'}
+            </button>
+            <button type="button" style={ocBtnSecondary} onClick={handleBackToMenu}>Chess home</button>
+          </div>
+        </OcModule>
+      </div>
+    );
+  };
+
+  // Dev only: open the result view without playing a whole game (window.__lawbChessResult('loss')).
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    (window as any).__lawbChessResult = (o: 'win' | 'loss' | 'draw' | null) => {
+      setShowVictory(o === 'win');
+      setShowDefeat(o === 'loss');
+      setShowDraw(o === 'draw');
+    };
+    return () => { delete (window as any).__lawbChessResult; };
+  }, []);
 
   // Desktop menu and window state
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -3311,7 +3363,7 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
         {/* Center Area - Always Show Chess Board */}
         <div className="center-area" style={{ paddingTop: 0, marginTop: 0 }}>
           {/* Game Info Bar - Compact */}
-          {showGame && (
+          {showGame && !resultOutcome && (
             <div
               className="game-info-compact"
               style={{
@@ -3443,8 +3495,8 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
             </div>
           )}
           {/* Main Game Area */}
-          {showGame ? (
-            <div className="chess-main-area" style={{ 
+          {showGame && resultOutcome ? renderResultView(resultOutcome) : showGame ? (
+            <div className="chess-main-area" style={{
               height: isMobile ? 'auto' : 'calc(100vh - 100px)', 
               minHeight: isMobile ? 'auto' : 'calc(100vh - 100px)', 
               paddingTop: '0px', 
@@ -3589,123 +3641,10 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
           Leaderboard updated!
         </div>
       )}
-      {/* Victory/Defeat Overlays */}
-      {showVictory && (
-        <div className="victory-overlay">
-          <div className="balloons-container" />
-          <div className="victory-modal">
-            <div className="victory-content">
-              <img src="/images/victory.gif" alt="Victory" style={{ width: 120, marginBottom: 16 }} />
-              <div>Victory!</div>
-              <button onClick={handleNewGame}>New Match</button>
-            </div>
-          </div>
-        </div>
-      )}
-      {showDefeat && (() => {
-        const stats = getGameStats();
-        return (
-          <div className="defeat-overlay">
-            <div className="blood-overlay" />
-            <div className="victory-modal">
-              <div className="victory-content">
-                <img src="/images/loser.gif" alt="Defeat" style={{ width: 120, marginBottom: 16 }} />
-                <div>Defeat!</div>
-                {stats && (
-                  <div className="game-stats-container" style={{
-                    marginTop: '20px',
-                    padding: '16px',
-                    background: 'rgba(0, 0, 0, 0.7)',
-                    borderRadius: '8px',
-                    color: '#fff',
-                    fontSize: isMobile ? '12px' : '14px',
-                    maxWidth: '500px',
-                    width: '100%',
-                    maxHeight: '60vh',
-                    overflowY: 'auto'
-                  }}>
-                    <div style={{ marginBottom: '12px', fontWeight: 'bold', fontSize: isMobile ? '14px' : '16px', textAlign: 'center' }}>
-                      Game Stats
-                    </div>
-                    
-                    {/* Players */}
-                    <div style={{ marginBottom: '12px', borderBottom: '1px solid rgba(255, 255, 255, 0.3)', paddingBottom: '8px' }}>
-                      <div style={{ marginBottom: '4px' }}>
-                        <strong>Player:</strong> {stats.playerName}
-                      </div>
-                      <div>
-                        <strong>Opponent:</strong> {stats.opponentName}
-                      </div>
-                    </div>
-                    
-                    {/* Winner */}
-                    <div style={{ marginBottom: '12px', borderBottom: '1px solid rgba(255, 255, 255, 0.3)', paddingBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <strong>Winner:</strong>
-                      {stats.winnerProfilePic && (
-                        <img 
-                          src={stats.winnerProfilePic} 
-                          alt="Winner" 
-                          style={{ 
-                            width: '24px', 
-                            height: '24px', 
-                            borderRadius: '4px',
-                            border: '1px solid rgba(255, 255, 255, 0.3)',
-                            objectFit: 'cover'
-                          }}
-                          onError={(e) => {
-                            e.currentTarget.style.display = 'none';
-                          }}
-                        />
-                      )}
-                      <span>{stats.winnerName}</span>
-                    </div>
-                    
-                    {/* Duration */}
-                    <div style={{ marginBottom: '12px', borderBottom: '1px solid rgba(255, 255, 255, 0.3)', paddingBottom: '8px' }}>
-                      <strong>Duration:</strong> {stats.duration}
-                    </div>
-                    
-                    {/* Wager */}
-                    {stats.wager !== null && (
-                      <div style={{ marginBottom: '12px', borderBottom: '1px solid rgba(255, 255, 255, 0.3)', paddingBottom: '8px' }}>
-                        <strong>Wager:</strong> {stats.wager} tDMT
-                      </div>
-                    )}
-                    
-                    {/* Move History */}
-                    <div style={{ marginTop: '12px' }}>
-                      <strong style={{ display: 'block', marginBottom: '8px' }}>Move History ({stats.moves.length} moves):</strong>
-                      <div style={{ 
-                        maxHeight: '150px', 
-                        overflowY: 'auto',
-                        background: 'rgba(0, 0, 0, 0.3)',
-                        padding: '8px',
-                        borderRadius: '4px',
-                        fontSize: isMobile ? '10px' : '12px',
-                        fontFamily: 'monospace'
-                      }}>
-                        {stats.moves.length > 0 ? (
-                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
-                            {stats.moves.map((move: string, idx: number) => (
-                              <span key={idx} style={{ marginRight: '4px' }}>
-                                {move}
-                              </span>
-                            ))}
-                          </div>
-                        ) : (
-                          <div>No moves recorded</div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                )}
-                <button onClick={handleNewGame} style={{ marginTop: '16px' }}>Try Again</button>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
-      
+      {/* Win / loss / draw is a view on the LCD (renderResultView), not a fixed overlay:
+          a fixed overlay inside the screen container anchored to the screen, spilled over
+          the device shell, and had the status bar painted across it. */}
+
       {/* Desktop Menu Popup - Show for both home and game views */}
       {!isMobile && isMenuOpen && (
         <div 
