@@ -157,12 +157,17 @@ const ChessPageConnected: React.FC = () => {
       const innerW = lcd.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
       const w = `${Math.round(innerW)}px`;
       if (fit.style.width !== w) { fit.style.width = w; fit.style.alignSelf = 'center'; }
-      // visual height / zoom in force = unzoomed height, the same in WebKit and Chromium
+      // Dead band: Chromium snaps zoomed font sizes to whole px, so a view's height jumps a
+      // few px across a tiny zoom change and a plain "fit exactly" rule flip-flops around
+      // the limit. Shrink when overflowing; relax only when there is clear room; else hold.
       const applied = parseFloat(fit.style.zoom || '1') || 1;
-      const need = fit.getBoundingClientRect().height / applied;
-      const z = need > avail && need > 0 ? Math.max(0.5, avail / need) : 1;
-      const next = z === 1 ? '' : z.toFixed(3);
-      if (fit.style.zoom !== next && Math.abs(z - applied) > 0.005) fit.style.zoom = next;
+      const visual = fit.getBoundingClientRect().height;
+      let z = applied;
+      if (visual > avail + 1) z = applied * (avail / visual);
+      else if (applied < 1 && visual < avail * 0.95) z = Math.min(1, applied * (avail / visual));
+      z = Math.max(0.5, z);
+      const next = z >= 0.995 ? '' : z.toFixed(3);
+      if (next !== (fit.style.zoom || '')) fit.style.zoom = next;
     };
     tick();
     const id = window.setInterval(tick, 200);
