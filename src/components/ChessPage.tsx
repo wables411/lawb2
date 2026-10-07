@@ -149,10 +149,20 @@ const ChessPageConnected: React.FC = () => {
     const tick = () => {
       const cs = getComputedStyle(lcd);
       const avail = lcd.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 2;
-      const need = fit.offsetHeight;
+      // Lock the layout width to the screen's unzoomed width. With width:100%, zooming out
+      // widened the layout in CSS px, text wrapped less, the view got shorter, the zoom
+      // relaxed, the text wrapped more again: iPhone Safari flickered between two scales
+      // forever (reproduced in Playwright WebKit, 2026-10-07). A fixed layout width makes
+      // the view scale uniformly, so the measurement converges in every engine.
+      const innerW = lcd.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const w = `${Math.round(innerW)}px`;
+      if (fit.style.width !== w) { fit.style.width = w; fit.style.alignSelf = 'center'; }
+      // visual height / zoom in force = unzoomed height, the same in WebKit and Chromium
+      const applied = parseFloat(fit.style.zoom || '1') || 1;
+      const need = fit.getBoundingClientRect().height / applied;
       const z = need > avail && need > 0 ? Math.max(0.5, avail / need) : 1;
       const next = z === 1 ? '' : z.toFixed(3);
-      if (fit.style.zoom !== next) fit.style.zoom = next;
+      if (fit.style.zoom !== next && Math.abs(z - applied) > 0.005) fit.style.zoom = next;
     };
     tick();
     const id = window.setInterval(tick, 200);
