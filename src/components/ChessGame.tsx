@@ -1799,6 +1799,66 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
   };
 
 
+  // Piece key + the three things a beginner needs, as a view on the LCD. Uses the piece set
+  // the player picked so the pictures match the board they are about to see.
+  const renderHowToView = () => {
+    const pieces: Array<[string, string, string]> = [
+      ['p', 'Pawn', '1 forward, 2 on its first move. Captures diagonally. Far side: becomes a Queen.'],
+      ['n', 'Knight', 'Jumps in an L. The only piece that can hop over others.'],
+      ['b', 'Bishop', 'Diagonals, any distance.'],
+      ['r', 'Rook', 'Straight lines, any distance.'],
+      ['q', 'Queen', 'Any direction, any distance.'],
+      ['k', 'King', '1 step, any direction. Trapped: you lose.'],
+    ];
+    const t: React.CSSProperties = { fontFamily: LCD_FONT, fontSize: 18, lineHeight: 1.15, color: LCD_DARK, backgroundImage: 'none' };
+    const dim: React.CSSProperties = { ...t, fontSize: 17, color: LCD_MID };
+    const img = selectedPieceSet.pieceImages;
+    return (
+      <div className="chess-howto-view" style={{ width: '100%', maxWidth: 640, margin: '0 auto', backgroundImage: 'none' }}>
+        {/* two pages so each fits the screen at full scale, like the lobby's chips */}
+        <OcModule title="駒 Piece key" right={<>
+          <button type="button" style={ocChip(howToPage === 'pieces')} onClick={() => setHowToPage('pieces')}>Pieces</button>
+          <button type="button" style={ocChip(howToPage === 'play')} onClick={() => setHowToPage('play')}>Play</button>
+        </>}>
+          {howToPage === 'pieces' ? (
+            <div style={{ borderTop: `1px solid ${LCD_MID}` }}>
+              {pieces.map(([code, name, how]) => (
+                <div key={code} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '3px 0', borderBottom: `1px solid ${LCD_MID}` }}>
+                  <img src={img[code]} alt="" style={{ width: 28, height: 28, objectFit: 'contain', flex: '0 0 auto', imageRendering: 'pixelated' }} />
+                  <span style={{ ...t, flex: '0 0 62px' }}>{name}</span>
+                  <span style={dim}>{how}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={t}>
+                <span style={{ color: LCD_MID }}>Moving</span><br />
+                Tap a Blue piece. Dots show where it can go. Tap a dot. Land on Red to capture.
+              </div>
+              <div style={t}>
+                <span style={{ color: LCD_MID }}>Winning</span><br />
+                Checkmate: the Red King is attacked and has no escape.
+              </div>
+              <div style={t}>
+                <span style={{ color: LCD_MID }}>Words</span><br />
+                Check: your King is attacked, save him now. Stalemate: no legal move but the King is safe, a draw.
+              </div>
+              <div style={t}>
+                <span style={{ color: LCD_MID }}>Clock</span><br />
+                Each move has five minutes. Run out and you lose the game.
+              </div>
+            </div>
+          )}
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
+            <button type="button" style={ocBtnPrimary} onClick={() => { setShowHowTo(false); setShowTutorial(true); }}>Learn by playing</button>
+            <button type="button" style={ocBtnGhost} onClick={() => setShowHowTo(false)}>← Setup</button>
+          </div>
+        </OcModule>
+      </div>
+    );
+  };
+
   // The one practice setup screen, on the LCD: piece set, difficulty, start. PvP and
   // Chess Home are keys on the device, so they are not repeated here.
   const renderPracticeSetup = () => {
@@ -1837,7 +1897,7 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 4 }}>
             <button type="button" style={ocBtnPrimary} onClick={() => { startGame(); }}>Start match</button>
             <button type="button" style={ocBtnSecondary} onClick={() => { setShowPieceSetSelector(false); setShowTutorial(true); }}>Learn chess</button>
-            <button type="button" style={ocBtnSecondary} onClick={openHowToGuide}>Piece key</button>
+            <button type="button" style={ocBtnSecondary} onClick={() => { setShowPieceSetSelector(false); setShowHowTo(true); }}>Piece key</button>
           </div>
         </OcModule>
       </div>
@@ -2182,6 +2242,7 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
   const goHome = () => {
     clearCelebration();
     setShowTutorial(false);
+    setShowHowTo(false);
     setShowPieceSetSelector(false);
     resetGame();
   };
@@ -2430,8 +2491,10 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
   const [sidebarView, setSidebarView] = useState<'leaderboard' | 'moves' | 'chat' | 'profile' | 'howto' | null>(isMobile ? null : null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
-  // Lawbster Chess School (interactive tutorial) overlay
+  // Lawbster Chess School and the piece key: views on the LCD in place of the setup screen
   const [showTutorial, setShowTutorial] = useState(false);
+  const [showHowTo, setShowHowTo] = useState(false);
+  const [howToPage, setHowToPage] = useState<'pieces' | 'play'>('pieces');
 
   // Debug menu state
   useEffect(() => {
@@ -2456,8 +2519,8 @@ export const ChessGame: React.FC<ChessGameProps> = ({ onClose, onMinimize, fulls
   if (!showGame && !showDifficulty) {
     return (
       <div className={`chess-game ${isMobile ? 'mobile mobile-device' : 'desktop'}`}>
-        {/* Chess School is a view on the LCD in place of the home screen, not a modal over it */}
-        {showTutorial ? (
+        {/* Chess School and the piece key are views on the LCD in place of the setup screen */}
+        {showHowTo ? renderHowToView() : showTutorial ? (
           <ChessTutorial
             onClose={() => setShowTutorial(false)}
             onPlayClawb={() => {
