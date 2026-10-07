@@ -381,6 +381,13 @@
   min-height: 240px !important;
   border: 3px solid var(--lcd-dark);
   box-sizing: content-box;
+  /* WebKit (iPhone Safari): a ChessGame.css rule makes this container display:grid with one
+     auto column, and the board's width:100% then resolves against a track sized by the
+     board's own min-content: the whole board collapsed to a 4px sliver (owner phone shot,
+     2026-10-07; reproduced in Playwright WebKit). Flex gives the board a definite width. */
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
 }
 /* ChessGame.css phone media queries give every square min-width/height 44–50px, so 8 rows
    need 352px+ while the board above is sized to the screen (under 300px on a phone): the grid
