@@ -338,6 +338,21 @@ export function cloneCoralSceneryVisual(maxExtent: number): THREE.Object3D | nul
 }
 
 /**
+ * One fitted clone of EVERY dimmed scenery-coral template (not a random pick), for callers
+ * that instance a specific coral. Same sharing rules as `cloneCoralSceneryVisual`.
+ */
+export function cloneCoralSceneryVariants(maxExtent: number): THREE.Object3D[] {
+  if (coralTemplates.length === 0) return [];
+  if (!coralSceneryTemplates) coralSceneryTemplates = buildCoralSceneryTemplates();
+  return coralSceneryTemplates.map((tpl) => {
+    const root = tpl.clone(true);
+    root.userData.arcadeKeepSharedResources = true;
+    fitReefObstacleVisual(root, { maxExtent });
+    return root;
+  });
+}
+
+/**
  * Background-scenery prop clone (seagrass/reef rock/shipwreck/anchor), fit to `maxExtent`,
  * or `null` if that GLB did not load. Clones share template resources — never dispose per instance.
  */

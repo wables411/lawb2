@@ -11,6 +11,7 @@ import { useAppKitSafe } from '../hooks/useAppKitSafe';
 import { useConnectionDisplay } from '../hooks/useConnectionDisplay';
 import { useReefJackpot } from '../hooks/useReefJackpot';
 import { ENABLE_DIVE_CONSOLE } from '../config/diveConsole';
+import { REEF_SCENE_V2 } from '../config/reefScene';
 import TidesRail from './arcade/TidesRail';
 import {
   entryTokenLabel,
@@ -890,7 +891,7 @@ export default function ReefArcadeMenu() {
   }, [phase, modal, gameScreen, beginRun, cycleCharacter, goMainMenu, navigate, sceneReady, showBrief, diveFromBrief, toggleSfx]);
 
   return (
-    <div className={`ra-root${ENABLE_DIVE_CONSOLE ? ' ra-dc' : ''}`} role="application" aria-label="Reef Run arcade menu">
+    <div className={`ra-root${ENABLE_DIVE_CONSOLE ? ' ra-dc' : ''}${REEF_SCENE_V2 ? ' ra-road' : ''}`} role="application" aria-label="Reef Run arcade menu">
       <Suspense fallback={null}>
         <LazyArcadeThree
           key={bootAttempt}

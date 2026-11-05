@@ -118,7 +118,7 @@ function createSandTexture(): THREE.CanvasTexture {
 }
 
 /** One tapering kelp blade with transparent edges (shared by every kelp plane). */
-function createKelpTexture(): THREE.CanvasTexture {
+export function createKelpTexture(): THREE.CanvasTexture {
   const W = 64;
   const H = 256;
   const c = document.createElement('canvas');
@@ -157,7 +157,7 @@ function createKelpTexture(): THREE.CanvasTexture {
 }
 
 /** Flat 3-triangle fish silhouette in the XY plane, nose toward +X. */
-function createFishGeometry(): THREE.BufferGeometry {
+export function createFishGeometry(): THREE.BufferGeometry {
   const geo = new THREE.BufferGeometry();
   // prettier-ignore
   const verts = new Float32Array([

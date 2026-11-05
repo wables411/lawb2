@@ -148,7 +148,7 @@ const en = {
   // Depth & speed modal
   depthModalTitle: 'DEPTH & SPEED',
   depthModalP1:
-    'W / S throttle forward swim. Milady / Radbro: faster swim burns O₂ faster. Clawb is underwater indefinitely — no O₂ fail. A / D change lanes. Mobile touch: tap left/right to lane shift, then hold + swipe up/down to boost/slow. The reef tube banks and sways as you dive deeper.',
+    'W / S throttle forward swim. Milady / Radbro: faster swim burns O₂ faster. Clawb is underwater indefinitely — no O₂ fail. A / D change lanes. Mobile touch: tap left/right to lane shift, then hold + swipe up/down to boost/slow.',
   depthModalP2:
     'The longer you survive, the faster the baseline current. Every 45 seconds you cross a new depth mark (Roman numerals). O₂ tanks for Milady/Radbro spawn on a schedule (wider gaps at depth) plus random pickups — never zero in the table, but timing gets urgent. Collect cheese for a nitro burst, peptides for armor + cleanse, and note that jellyfish/puffers/mines damage armor while also draining some O₂ on non-Clawb swimmers.',
 
@@ -231,7 +231,8 @@ const en = {
 
   // Standalone extras
   presents: 'LAWBSTERS PRESENT',
-  saMenuHint: 'ENTER START · C SWAP SWIMMER · H HOW TO · M SOUND',
+  saMenuHint: 'ENTER START · C SWIMMER · S SATCHEL · H HOW TO · M SOUND',
+  saSatchelSignIn: 'Sign in on Radbro to keep your haul between visits.',
   blurbRadbro: 'toughest armor',
   blurbClawb: 'never runs out of air',
   blurbMilady: 'fastest fins',
@@ -351,7 +352,7 @@ const zh: ReefStrings = {
 
   depthModalTitle: '深度与速度',
   depthModalP1:
-    'W / S 控制前进速度。Milady / Radbro：游得越快，氧气消耗越快。Clawb 可以无限期待在水下——不会因缺氧失败。A / D 切换泳道。触屏：点按左/右半屏切换泳道，按住上下滑动加速/减速。潜得越深，珊瑚隧道摇摆得越厉害。',
+    'W / S 控制前进速度。Milady / Radbro：游得越快，氧气消耗越快。Clawb 可以无限期待在水下——不会因缺氧失败。A / D 切换泳道。触屏：点按左/右半屏切换泳道，按住上下滑动加速/减速。',
   depthModalP2:
     '存活越久，水流基准速度越快。每 45 秒跨过一个新的深度标记（罗马数字）。Milady/Radbro 的氧气瓶按计划刷新（越深间隔越大）外加随机掉落——永远不会为零，但时机会越来越紧。奶酪 = 氮气冲刺，肽 = 恢复护甲并解除减速；注意水母/河豚/水雷在伤害护甲的同时也会消耗非 Clawb 泳手的氧气。',
 
@@ -416,7 +417,8 @@ const zh: ReefStrings = {
   noteLbUnavailable: '排行榜不可用（Firebase 未配置）。',
 
   presents: 'LAWBSTERS 出品',
-  saMenuHint: '回车开始 · C 换泳手 · H 玩法 · M 音效',
+  saMenuHint: '回车开始 · C 泳手 · S 背包 · H 玩法 · M 音效',
+  saSatchelSignIn: '在 Radbro 登录即可保留你的收获。',
   blurbRadbro: '护甲最强',
   blurbClawb: '永不缺氧',
   blurbMilady: '游速最快',

@@ -2318,3 +2318,23 @@
 }
 .ra-dc .ra-menu-kbd-hint { margin: 6px 0 0; font-size: 9px; }
 .ra-dc .ra-footer-row { margin-top: 8px; }
+
+/*
+ * Road scene (config/reefScene.ts): the world behind the menus is sunlit sand, not the dark
+ * tube these colours were tuned on. Text that sits straight on the 3D view, with no panel
+ * behind it, gets a soft dark pool and a dark edge so it reads over sand and swimmers alike.
+ */
+.ra-road .ra-intro {
+  padding: 28px 36px 32px;
+  background: radial-gradient(ellipse at 50% 50%, rgba(2, 14, 22, 0.62) 0%, rgba(2, 14, 22, 0.42) 45%, rgba(2, 14, 22, 0) 72%);
+}
+.ra-road .ra-intro-eyebrow,
+.ra-road .ra-intro-sub,
+.ra-road .ra-intro-hint,
+.ra-road .ra-menu-kbd-hint,
+.ra-road .ra-link-quiet {
+  text-shadow: 0 1px 2px rgba(2, 14, 22, 0.95), 0 0 9px rgba(2, 14, 22, 0.85);
+}
+.ra-road .ra-intro-sub { color: rgba(236, 246, 255, 0.9); }
+.ra-road .ra-menu-kbd-hint { color: rgba(226, 244, 248, 0.85); }
+.ra-road .ra-link-quiet { color: rgba(255, 255, 255, 0.8); }

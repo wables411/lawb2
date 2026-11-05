@@ -145,43 +145,84 @@
   }
 }
 
-/* Swimmer select */
-.rr-swimmer-row {
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-  margin: 4px 0 6px;
+@media (max-width: 520px) {
+  /* The swimmer panel docks at the bottom on phones, right where these buttons sit during
+     a run — on that screen they go back to the top corner. */
+  .rr-screen-select .rr-sound-btn {
+    top: 10px;
+    bottom: auto;
+  }
+
+  .rr-screen-select .rr-lang-btn {
+    top: 54px;
+    bottom: auto;
+  }
 }
 
-.rr-swimmer-chip {
-  padding: 8px 12px;
-  min-height: 38px;
-  border-radius: 6px;
-  border: 1px solid rgba(120, 220, 210, 0.25);
-  background: rgba(0, 0, 0, 0.3);
-  color: rgba(214, 238, 244, 0.7);
+/* Swimmer select (the panel itself is reefArcadeMenu.css's .ra-select-*) */
+.rr-select-stats {
+  margin-bottom: 14px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.rr-select-note {
+  margin: 8px 0 0;
   font-size: 11px;
-  letter-spacing: 0.14em;
-  cursor: pointer;
-  transition: border-color 0.15s ease-out, color 0.15s ease-out, box-shadow 0.15s ease-out;
+  opacity: 0.75;
 }
 
-.rr-swimmer-chip:hover {
-  color: #eafffc;
+/*
+ * The portal frame is short and wide (1280x720, scaled down on smaller screens).
+ * lawb.xyz's tablet rules centre this panel, which here lands on top of the swimmers
+ * being chosen — keep it docked low, and in short frames trim it to the essentials.
+ */
+.rr-standalone .ra-select-layer {
+  align-items: flex-end;
+  padding: 12px;
 }
 
-.rr-swimmer-chip-active {
-  border-color: var(--chip);
-  color: var(--chip);
-  box-shadow: 0 0 12px color-mix(in srgb, var(--chip) 45%, transparent);
+.rr-standalone .ra-select-panel {
+  max-width: 480px;
 }
 
-.rr-swimmer-blurb {
-  margin: 0 0 8px;
-  font-size: 10px;
-  letter-spacing: 0.2em;
-  color: rgba(214, 238, 244, 0.55);
-  text-transform: uppercase;
+@media (max-height: 760px) {
+  .rr-standalone .ra-select-panel {
+    padding: 12px 16px;
+  }
+
+  .rr-standalone .ra-select-title {
+    margin-bottom: 6px;
+  }
+
+  .rr-standalone .ra-select-hint,
+  .rr-standalone .rr-select-note {
+    display: none;
+  }
+
+  .rr-standalone .rr-select-stats {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 2px 14px;
+    margin-bottom: 10px;
+    font-size: 11px;
+  }
+
+  .rr-standalone .ra-select-chips {
+    margin-bottom: 10px;
+  }
+}
+
+/* Satchel (the slots, sprites and field notes are reefArcadeMenu.css's .rw-*) */
+.rr-satchel-panel {
+  margin: auto;
+  text-align: left;
+}
+
+.rr-satchel-body {
+  margin: 10px 0 14px;
 }
 
 /* HUD extras */
@@ -199,6 +240,15 @@
   gap: 4px;
   font-size: 11px;
   color: rgba(214, 238, 244, 0.85);
+  /* Clear of the sound / language buttons parked in the top-right corner. */
+  margin-right: 52px;
+}
+
+@media (max-width: 520px) {
+  /* On phones those buttons sit bottom-right instead (see .rr-sound-btn above). */
+  .rr-hud-stats {
+    margin-right: 0;
+  }
 }
 
 .rr-hud-meter {

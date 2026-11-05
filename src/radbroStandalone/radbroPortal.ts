@@ -22,7 +22,7 @@ const READY_PAYLOAD = {
   controls: [
     'A/D or arrows change lanes',
     'W speeds up, S slows down',
-    'C swaps swimmer',
+    'C picks swimmer',
     'M toggles sound',
     'Touch: tap sides, swipe for speed',
   ],
@@ -55,6 +55,74 @@ export function announceGameReady(): () => void {
   };
   window.addEventListener('message', onMessage);
   return () => window.removeEventListener('message', onMessage);
+}
+
+/**
+ * Portal save channel — the one way to keep anything between visits (no storage in the
+ * sandbox). Handled by the portal page's script, though absent from their written docs
+ * as of 2026-11: the page answers `radbro:game-save-load` / `radbro:game-save-write`
+ * with `radbro:game-save-response`, backed by one save per signed-in player per game
+ * (payload: plain object, JSON <= 128 KB).
+ */
+const SAVE_KEY = 'progress';
+
+export interface PortalSaveReply {
+  ok: boolean;
+  /** false = the player isn't signed in on the portal, so nothing can be kept. */
+  authenticated: boolean;
+  /** The server copy as the portal returned it (carries `revision` plus our payload). */
+  save: unknown;
+}
+
+let saveSeq = 0;
+
+/** One request/response round trip. Resolves null when nothing answers (not framed, old page). */
+function saveRequest(
+  type: 'radbro:game-save-load' | 'radbro:game-save-write',
+  extra: Record<string, unknown>,
+  timeoutMs: number,
+): Promise<PortalSaveReply | null> {
+  if (!embedded()) return Promise.resolve(null);
+  saveSeq += 1;
+  const requestId = `rr-${Date.now().toString(36)}-${saveSeq}`;
+  return new Promise((resolve) => {
+    const finish = (reply: PortalSaveReply | null): void => {
+      window.clearTimeout(timer);
+      window.removeEventListener('message', onMessage);
+      resolve(reply);
+    };
+    const onMessage = (ev: MessageEvent): void => {
+      if (ev.source !== window.parent) return;
+      const d = ev.data as
+        | { type?: unknown; requestId?: unknown; ok?: unknown; authenticated?: unknown; save?: unknown }
+        | null;
+      if (!d || d.type !== 'radbro:game-save-response' || d.requestId !== requestId) return;
+      finish({ ok: d.ok === true, authenticated: d.authenticated !== false, save: d.save ?? null });
+    };
+    const timer = window.setTimeout(() => finish(null), timeoutMs);
+    window.addEventListener('message', onMessage);
+    post({ type, game: GAME_SLUG, key: SAVE_KEY, requestId, ...extra });
+  });
+}
+
+export function loadPortalSave(): Promise<PortalSaveReply | null> {
+  return saveRequest('radbro:game-save-load', {}, 8000);
+}
+
+export function writePortalSave(
+  payload: Record<string, unknown>,
+  revision?: number,
+): Promise<PortalSaveReply | null> {
+  return saveRequest(
+    'radbro:game-save-write',
+    { payload, ...(revision !== undefined ? { revision } : {}) },
+    12000,
+  );
+}
+
+/** True when framed by a parent page (the portal). */
+export function isEmbedded(): boolean {
+  return embedded();
 }
 
 /** Report a finished run. Endless runner: every run ends in `gameover`; score = survival seconds. */

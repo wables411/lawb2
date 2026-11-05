@@ -50,6 +50,9 @@ import { disposeObject3DResources } from './arcadePropPlacement';
 import { cloneCoralObstacleVisual, clonePickupVisual, loadArcadePropGlbTemplates } from './arcadeGlbProps';
 import { trashVariantIdFor, type TrashVariantId } from './arcadeTrashVariants';
 import { ReefSceneryLayer, REEF_FLOOR_Y } from './arcadeReefScenery';
+import { ReefRoadLayer } from './arcadeReefRoad';
+import { ReefDitherPass } from './arcadeDitherPass';
+import { REEF_SCENE_DITHER, REEF_SCENE_V2 } from '../../config/reefScene';
 import { reefSfx } from './arcadeSounds';
 import { reefMusic } from './arcadeMusic';
 import { pulsePickupVisual, spinPickupVisual } from './arcadePickupMesh';
@@ -147,6 +150,8 @@ const OBSTACLE_HALF_Y = OBSTACLE_BOX_HEIGHT_Y / 2;
  * Coral bases sit slightly lower so columns feel anchored in the same volume as the player.
  */
 const PLAYER_FEET_Y = -0.88;
+/** Fog density for the road scene's run (the tube era hid everything past ~40 units at 0.041). */
+const REEF_ROAD_FOG_DENSITY = 0.03;
 const CORAL_BASE_BELOW_FEET = 0.12;
 /** World Y center of obstacle column (BoxGeometry is axis-aligned). */
 const OBSTACLE_CENTER_Y = PLAYER_FEET_Y - CORAL_BASE_BELOW_FEET + OBSTACLE_HALF_Y;
@@ -371,6 +376,15 @@ export class ArcadeSceneController {
   private godRays: THREE.Group | null = null; // volumetric light shafts from the surface
   /** Play-screen reef dressing (seabed/coral/kelp/fish/bubbles) — pure cosmetics, see arcadeReefScenery.ts. */
   private reefScenery: ReefSceneryLayer | null = null;
+  /** The authored road scene (flagged) — replaces `reefScenery` and the tube during a run. */
+  private reefRoad: ReefRoadLayer | null = null;
+  /** Menu podium lights; they pool on the sand, so the road scene switches them off mid-run. */
+  private menuKeyLight: THREE.PointLight | null = null;
+  private menuFillLight: THREE.PointLight | null = null;
+  /** Ground speed the road scene is scrolling at (world units/sec), eased between hazards. */
+  private roadSpeed = 0;
+  /** Moving-pixel pass over the 3D view (flagged, only with the road scene). */
+  private ditherPass: ReefDitherPass | null = null;
   /** Depth-tier water mood: lights promoted to fields so tiers can dim them (base intensities kept). */
   private hemiLight: THREE.HemisphereLight | null = null;
   private surfaceSun: THREE.DirectionalLight | null = null;
@@ -379,6 +393,9 @@ export class ArcadeSceneController {
   private readonly fogColorShallow = new THREE.Color(0x0d4763);
   private readonly fogColorDeep = new THREE.Color(0x05202e);
   private readonly _fogColScratch = new THREE.Color();
+  /** Road scene water: sunlit blue-green at the start of a dive, still readable at depth. */
+  private readonly roadFogShallow = new THREE.Color(0x2787a2);
+  private readonly roadFogDeep = new THREE.Color(0x0a3a4e);
   /** Soft fog backdrop across the tunnel's far opening (kills the hard horizon "arch"). */
   private horizonWall: THREE.Mesh | null = null;
   /** Blob shadow under the swimmer — the strongest lane-alignment cue now that there's a floor. */
@@ -474,7 +491,11 @@ export class ArcadeSceneController {
     // back into the legacy free-running loop for debugging/feel comparison.
     this.forceDeterministic =
       typeof window === 'undefined' || !/[?&]reefdet=0/.test(window.location.search);
-    if (import.meta.env.DEV && typeof window !== 'undefined') {
+    // VITE_REEF_DEBUG=1 exposes the same handle in a throwaway build (headless scene renders).
+    if (
+      (import.meta.env.DEV || import.meta.env.VITE_REEF_DEBUG === '1') &&
+      typeof window !== 'undefined'
+    ) {
       (window as unknown as { __reefCtl?: ArcadeSceneController }).__reefCtl = this;
     }
   }
@@ -611,6 +632,7 @@ export class ArcadeSceneController {
       this.runClockActive = false;
       if (this.swimMixer) this.swimMixer.timeScale = 1;
     }
+    if (next === 'menu' || next === 'intro') this.reefRoad?.reset();
     if (next === 'menu') {
       this.clearSelectScreenHighlight();
       this.resetSelectionVisuals();
@@ -1094,6 +1116,8 @@ export class ArcadeSceneController {
     this.selectHemiLight = new THREE.HemisphereLight(0xfff4ec, 0x1a2a38, 0.4);
     this.selectHemiLight.position.set(0, 5.5, 1.5);
     this.selectHemiLight.visible = false;
+    this.menuKeyLight = key;
+    this.menuFillLight = fill;
     this.scene.add(key, fill, this.selectFillLight, this.selectHemiLight);
     if (!this.lowPowerMode) this.scene.add(rim);
 
@@ -1207,11 +1231,19 @@ export class ArcadeSceneController {
     // Reef dressing for the run (hidden until play): built AFTER the GLB preload so the
     // coral scenery clones come from the already-downloaded obstacle templates.
     if (!this.disposed) {
-      this.reefScenery = new ReefSceneryLayer(this.lowPowerMode);
-      this.scene.add(this.reefScenery.group);
+      if (REEF_SCENE_V2) {
+        // Scene space, like the hazards and the swimmer — NOT pathRoot, which sways and
+        // bobs with the old tube and would drag the ground out from under them.
+        this.reefRoad = new ReefRoadLayer(this.lowPowerMode);
+        this.scene.add(this.reefRoad.group);
+        if (REEF_SCENE_DITHER) this.ditherPass = new ReefDitherPass();
+      } else {
+        this.reefScenery = new ReefSceneryLayer(this.lowPowerMode);
+        this.scene.add(this.reefScenery.group);
+      }
     }
     bootStep++;
-    this.reportBoot(bootStep, TOTAL_BOOT_STEPS, 'Stocking the tunnel');
+    this.reportBoot(bootStep, TOTAL_BOOT_STEPS, 'Stocking the reef');
 
     /* Tighter X so the roster stays in view on portrait / narrow aspect (was ±4.4). */
     const { xs, faces } = this.podiumLayout();
@@ -1295,7 +1327,8 @@ export class ArcadeSceneController {
     // Remilia landmarks: stone-statue clones of the already-loaded character rigs, handed to
     // the scenery layer as rare seabed showpieces. Zero extra downloads — the models are the
     // same ones idling on the menu plinths (SkeletonUtils.clone keeps skeleton bindings intact).
-    if (this.reefScenery) {
+    const statueHost = this.reefRoad ?? this.reefScenery;
+    if (statueHost) {
       const stoneMat = new THREE.MeshStandardMaterial({
         color: 0x93a9ab,
         roughness: 0.94,
@@ -1318,7 +1351,7 @@ export class ArcadeSceneController {
               mesh.frustumCulled = false;
             }
           });
-          this.reefScenery.addStatue(statue, statueMatUsed ? null : stoneMat);
+          statueHost.addStatue(statue, statueMatUsed ? null : stoneMat);
           statueMatUsed = true;
         } catch (e) {
           console.warn('[Arcade] statue clone failed', id, e);
@@ -1555,6 +1588,7 @@ export class ArcadeSceneController {
     reefSfx.startAmbience();
     reefSfx.play('ui');
     this.pathRoot.position.z = 0;
+    this.reefRoad?.reset();
     /** Must match run stats after async loads — do not re-read `selectedId` after `await`. */
     const playCharacterId = slot.def.id;
     this.plinthWorld.visible = false;
@@ -2935,8 +2969,11 @@ export class ArcadeSceneController {
         this.screen === 'play' && !this.playEnded
           ? 1 + Math.min(0.85, (reefRunPlayIntensityMultiplier(p) - 1) * 0.45)
           : 1;
-      this.pathRoot.position.x = Math.sin(p * 0.62) * 2.85 * bank;
-      this.pathRoot.position.y = Math.sin(p * 0.41) * 0.72 * bank;
+      // The camera rides this sway. Over a real road the full tube-era swing would carry
+      // it out past the kerb, so the road scene keeps only a little of it.
+      const sway = this.reefRoad ? 0.3 : 1;
+      this.pathRoot.position.x = Math.sin(p * 0.62) * 2.85 * bank * sway;
+      this.pathRoot.position.y = Math.sin(p * 0.41) * 0.72 * bank * sway;
       this.pathRoot.rotation.z = Math.sin(p * 0.48) * 0.13 * bank;
       this.pathRoot.rotation.y = Math.sin(p * 0.27) * 0.078 * bank;
     } else {
@@ -3156,12 +3193,16 @@ export class ArcadeSceneController {
         ? Math.min(1, this.runSurvivalSec / 135)
         : 0;
     if (this.scene.fog instanceof THREE.FogExp2) {
+      // The road scene is meant to be seen: thinner water, still opaque by the spawn line.
+      const fogBase = this.reefRoad ? REEF_ROAD_FOG_DENSITY : this.reefFogDensityBase;
       const fd =
         this.screen === 'play' && !this.playEnded
-          ? this.reefFogDensityBase + Math.min(0.95, warp - 1) * 0.024 + depthF * 0.007
-          : this.reefFogDensityBase;
+          ? fogBase + Math.min(0.95, warp - 1) * 0.024 + depthF * 0.007
+          : fogBase;
       this.scene.fog.density = damp60(this.scene.fog.density, fd, 0.08, dt);
-      this._fogColScratch.copy(this.fogColorShallow).lerp(this.fogColorDeep, depthF);
+      this._fogColScratch
+        .copy(this.reefRoad ? this.roadFogShallow : this.fogColorShallow)
+        .lerp(this.reefRoad ? this.roadFogDeep : this.fogColorDeep, depthF);
       this.scene.fog.color.lerp(this._fogColScratch, 0.06);
       if (this.horizonWall) {
         (this.horizonWall.material as THREE.MeshBasicMaterial).color.copy(this.scene.fog.color);
@@ -3191,6 +3232,25 @@ export class ArcadeSceneController {
     if (this.screen === 'play' && !this.playEnded) {
       driftMain *= 1.35 + Math.max(0, warp - 1) * 1.05;
     }
+    if (this.reefRoad) {
+      // The road scene is the whole game's world: menus and the swimmer select stand at the
+      // start of the course, so the tube, its fog wall, the old light shafts and the podium
+      // lights (which pool on the sand) are never shown alongside it.
+      this.reefRoad.setVisible(true);
+      this.tunnel.visible = false;
+      if (this.causticLayer) this.causticLayer.visible = false;
+      if (this.horizonWall) this.horizonWall.visible = false;
+      if (this.godRays) this.godRays.visible = false;
+      if (this.menuKeyLight) this.menuKeyLight.visible = false;
+      if (this.menuFillLight) this.menuFillLight.visible = false;
+      const running = this.screen === 'play' && !this.playEnded;
+      const target = running ? this.roadGroundSpeed(swimSpd) : 0;
+      // Ease between hazards' paces; snap to rest so nothing creeps under a frozen run.
+      this.roadSpeed = running ? damp60(this.roadSpeed || target, target, 0.1, dt) : 0;
+      const fogColor =
+        this.scene.fog instanceof THREE.FogExp2 ? this.scene.fog.color : this.fogColorShallow;
+      this.reefRoad.update(dt, t, this.roadSpeed, this.camera, fogColor);
+    }
     if (this.reefScenery) {
       const inRun = this.screen === 'play' || this.screen === 'gameover';
       this.reefScenery.setVisible(inRun);
@@ -3212,8 +3272,33 @@ export class ArcadeSceneController {
       m.update(dt);
     }
 
-    this.renderer.render(this.scene, this.camera);
+    if (this.ditherPass) {
+      this.ditherPass.render(this.renderer, this.scene, this.camera, t);
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
   };
+
+  /**
+   * How fast the road scene's ground should come at the swimmer. Every hazard has its own
+   * speed (the sim jitters them a few percent), so one ground speed cannot fit them all;
+   * this takes the pace of the hazards nearest the swimmer — the ones being looked at —
+   * so they stay planted in the sand. Pickups are deliberately slower and float, so they
+   * drift over it.
+   */
+  private roadGroundSpeed(swimSpd: number): number {
+    let weight = 0;
+    let sum = 0;
+    for (const o of this.obstacles) {
+      if (o.hit) continue;
+      const dz = (o.root.position.z - PLAYER_Z) / 14;
+      const w = 1 / (1 + dz * dz);
+      weight += w;
+      sum += w * (o.sim?.speed ?? o.speed);
+    }
+    const pace = weight > 0 ? sum / weight : REEF_RUN_OBSTACLE_BASE_SPEED;
+    return pace * swimSpd * REEF_RUN_TICK_Z_SCALE;
+  }
 
   dispose(): void {
     this.disposed = true; // abort any in-flight async asset loads (StrictMode/remount safe)
@@ -3240,6 +3325,10 @@ export class ArcadeSceneController {
     this.clearObstacles();
     this.reefScenery?.dispose();
     this.reefScenery = null;
+    this.reefRoad?.dispose();
+    this.reefRoad = null;
+    this.ditherPass?.dispose();
+    this.ditherPass = null;
     if (this.playerShadow) {
       this.playerShadow.geometry.dispose();
       (this.playerShadow.material as THREE.Material).dispose();

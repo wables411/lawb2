@@ -5,11 +5,15 @@ import type { ReefRunHudPayload } from '../pages/arcade/arcadeDifficulty';
 import type { ArcadeRunHudState, RunEndReason } from '../pages/arcade/arcadePickupKinds';
 import type { ArcadeBootProgress, ArcadeGameScreen } from '../pages/arcade/ArcadeSceneController';
 import { reefSfx } from '../pages/arcade/arcadeSounds';
+import { CHARACTER_STATS, starsRow } from '../pages/arcade/arcadeCharacterStats';
+import { TRASH_VARIANTS } from '../pages/arcade/arcadeTrashVariants';
 import { announceGameReady, reportRunResult } from './radbroPortal';
+import { createProgressStore, type ProgressSync, type ReefProgress } from './radbroProgress';
 import {
   loadReefLang,
   saveReefLang,
   REEF_STRINGS,
+  SATCHEL_ITEM_NAMES,
   type ReefLang,
   type ReefStrings,
 } from '../pages/arcade/reefLang';
@@ -20,9 +24,9 @@ import './radbroStandalone.css';
  * RADBRO REEF RUN — the standalone radbro.fun build.
  *
  * Same Three.js engine as lawb.xyz/arcade, but: radbro-only roster, no wallet, no Firebase,
- * no router — best run is kept in localStorage (best-effort: the portal serves this inside a
- * sandboxed iframe where storage may be blocked). Everything ships in one ZIP with relative
- * paths, so it runs from any static path.
+ * no router — best dive and lifetime haul are kept through the portal's save channel (see
+ * radbroProgress.ts; the portal serves this inside a sandboxed iframe with no storage of its
+ * own). Everything ships in one ZIP with relative paths, so it runs from any static path.
  */
 
 /** Full trio — radbro leads the bill on radbro.fun, but everyone's playable. */
@@ -32,30 +36,8 @@ const SWIMMERS: { id: ArcadeCharacterId; name: string; color: string }[] = [
   { id: 'milady', name: 'MILADY', color: '#9eddcf' },
 ];
 
-function swimmerBlurb(id: ArcadeCharacterId, t: ReefStrings): string {
-  if (id === 'radbro') return t.blurbRadbro;
-  if (id === 'clawb') return t.blurbClawb;
-  return t.blurbMilady;
-}
-
-const BEST_KEY = 'radbroReefRunBest';
-
-function loadBest(): number {
-  try {
-    const v = Number(window.localStorage.getItem(BEST_KEY));
-    return Number.isFinite(v) && v > 0 ? v : 0;
-  } catch {
-    return 0;
-  }
-}
-
-function saveBest(sec: number): void {
-  try {
-    window.localStorage.setItem(BEST_KEY, String(Math.floor(sec)));
-  } catch {
-    /* sandboxed iframe without storage — best just isn't persisted */
-  }
-}
+/** Satchel item strips ship beside index.html (see build-radbro-zip.mjs) — relative, like every asset. */
+const SATCHEL_STRIP_BASE = 'satchel';
 
 function runEndSummary(reason: RunEndReason, t: ReefStrings): string {
   switch (reason) {
@@ -86,7 +68,7 @@ function prefersTouchInput(): boolean {
   return Boolean(narrow || touchCapable);
 }
 
-type Panel = 'menu' | 'brief' | 'howto' | null;
+type Panel = 'menu' | 'brief' | 'howto' | 'satchel' | null;
 
 export default function RadbroReefRun() {
   const [sceneReady, setSceneReady] = useState(false);
@@ -102,8 +84,21 @@ export default function RadbroReefRun() {
   const [runStatsHud, setRunStatsHud] = useState<ArcadeRunHudState | null>(null);
   const [lastRunEndReason, setLastRunEndReason] = useState<RunEndReason | null>(null);
   const [lastSurvival, setLastSurvival] = useState(0);
-  const [best, setBest] = useState<number>(() => loadBest());
+  const [progress, setProgress] = useState<ReefProgress | null>(null);
+  const [progressSync, setProgressSync] = useState<ProgressSync>('local');
+  const progressStore = useRef<ReturnType<typeof createProgressStore> | null>(null);
+  if (!progressStore.current) {
+    progressStore.current = createProgressStore(() => {
+      setProgress(progressStore.current?.current() ?? null);
+      setProgressSync(progressStore.current?.sync() ?? 'local');
+    });
+  }
+  const best = progress?.longest_run_seconds ?? 0;
+  /** Satchel dive log: which item's field notes are open (hover or tap). */
+  const [logFocus, setLogFocus] = useState<string | null>(null);
   const [swimmerId, setSwimmerId] = useState<ArcadeCharacterId>('radbro');
+  const swimmerRef = useRef<ArcadeCharacterId>(swimmerId);
+  swimmerRef.current = swimmerId;
   const [sfxMuted, setSfxMuted] = useState<boolean>(() => reefSfx.isMuted());
   const toggleSfx = useCallback(() => {
     setSfxMuted((prev) => {
@@ -163,16 +158,44 @@ export default function RadbroReefRun() {
   // Tell the radbro.fun portal page who we are (framed inside their iframe).
   useEffect(() => announceGameReady(), []);
 
+  // Saved progress: one read on mount; every game over folds the run in and syncs.
+  useEffect(() => {
+    void progressStore.current?.load();
+  }, []);
+
+  const goMenu = useCallback(() => {
+    setGameScreen('menu');
+    setPanel('menu');
+  }, []);
+
+  const openSelect = useCallback(() => {
+    if (!sceneReady) return;
+    uiClick();
+    setPanel(null);
+    setGameScreen('select');
+  }, [sceneReady]);
+
+  const cycleSwimmer = useCallback((delta: -1 | 1) => {
+    setSwimmerId((prev) => {
+      const i = SWIMMERS.findIndex((c) => c.id === prev);
+      return SWIMMERS[(i + delta + SWIMMERS.length) % SWIMMERS.length]!.id;
+    });
+  }, []);
+
   const onGameOver = useCallback(
     (survivalSec: number, reason: RunEndReason, finalHud?: ArcadeRunHudState) => {
       reportRunResult(survivalSec);
       setLastSurvival(survivalSec);
       setLastRunEndReason(reason);
       if (finalHud) setRunStatsHud(finalHud);
-      setBest((prev) => {
-        const next = Math.max(prev, Math.floor(survivalSec));
-        if (next > prev) saveBest(next);
-        return next;
+      void progressStore.current?.addRun({
+        characterId: swimmerRef.current,
+        survivalSec,
+        coins: finalHud?.coins ?? 0,
+        trash: finalHud?.trash ?? 0,
+        cheese: finalHud?.cheeseCollected ?? 0,
+        peptides: finalHud?.peptidesCollected ?? 0,
+        trashByKind: finalHud?.trashByKind,
       });
       setGameScreen('gameover');
     },
@@ -193,14 +216,30 @@ export default function RadbroReefRun() {
           diveFromBrief();
         } else if (ev.key === 'Escape') {
           ev.preventDefault();
-          setPanel('menu');
+          goMenu();
         }
         return;
       }
-      if (panel === 'howto') {
+      if (panel === 'howto' || panel === 'satchel') {
         if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Escape') {
           ev.preventDefault();
           setPanel(gameScreen === 'gameover' ? null : 'menu');
+        }
+        return;
+      }
+      if (gameScreen === 'select') {
+        if (ev.key === 'ArrowLeft' || k === 'a') {
+          ev.preventDefault();
+          cycleSwimmer(-1);
+        } else if (ev.key === 'ArrowRight' || k === 'd') {
+          ev.preventDefault();
+          cycleSwimmer(1);
+        } else if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          beginRun();
+        } else if (ev.key === 'Backspace' || ev.key === 'Escape') {
+          ev.preventDefault();
+          goMenu();
         }
         return;
       }
@@ -208,21 +247,21 @@ export default function RadbroReefRun() {
         if (ev.key === 'Enter' || ev.key === ' ' || k === '1') {
           ev.preventDefault();
           beginRun();
+        } else if (k === 'c' || k === '2') {
+          ev.preventDefault();
+          openSelect();
         } else if (k === 'h' || k === '3') {
           ev.preventDefault();
           setPanel('howto');
-        } else if (k === 'c' || k === '2') {
+        } else if (k === 's' || k === '4') {
           ev.preventDefault();
-          setSwimmerId((prev) => {
-            const i = SWIMMERS.findIndex((c) => c.id === prev);
-            return SWIMMERS[(i + 1) % SWIMMERS.length]!.id;
-          });
+          setPanel('satchel');
         }
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [panel, gameScreen, beginRun, diveFromBrief, toggleSfx]);
+  }, [panel, gameScreen, beginRun, diveFromBrief, toggleSfx, goMenu, openSelect, cycleSwimmer]);
 
   const onTouchDown = useCallback(
     (ev: React.PointerEvent<HTMLDivElement>) => {
@@ -266,7 +305,11 @@ export default function RadbroReefRun() {
   const bootPct = Math.min(100, Math.round((100 * bootProgress.loaded) / Math.max(1, bootProgress.total)));
 
   return (
-    <div className="ra-root rr-standalone" role="application" aria-label="Radbro Reef Run">
+    <div
+      className={`ra-root rr-standalone rr-screen-${gameScreen}`}
+      role="application"
+      aria-label="Radbro Reef Run"
+    >
       <ArcadeThreeBackground
         ref={inputRef}
         phase="menu"
@@ -305,36 +348,29 @@ export default function RadbroReefRun() {
         </div>
       )}
 
-      {sceneReady && panel === 'menu' && gameScreen !== 'play' && gameScreen !== 'gameover' && (
+      {sceneReady && panel === 'menu' && gameScreen === 'menu' && (
         <div className="rr-menu-layer">
           <div className="rr-menu-panel">
             <p className="rr-menu-kicker">{t.presents}</p>
             <h1 className="rr-menu-title">RADBRO REEF RUN</h1>
             <p className="rr-menu-sub">{t.menuTagline}</p>
             {best > 0 && <p className="rr-menu-best">{t.bestDive} · {best}s</p>}
-            <div className="rr-swimmer-row" role="radiogroup" aria-label="Pick your swimmer">
-              {SWIMMERS.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={swimmerId === c.id}
-                  className={`rr-swimmer-chip${swimmerId === c.id ? ' rr-swimmer-chip-active' : ''}`}
-                  style={{ '--chip': c.color } as React.CSSProperties}
-                  onClick={() => {
-                    uiClick();
-                    setSwimmerId(c.id);
-                  }}
-                  title={swimmerBlurb(c.id, t)}
-                >
-                  {c.name}
-                </button>
-              ))}
-            </div>
-            <p className="rr-swimmer-blurb">{swimmerBlurb(swimmerId, t)}</p>
             <div className="ra-gameover-actions">
               <button type="button" className="ra-btn" onClick={beginRun} disabled={!sceneReady}>
                 ▶ {t.startRun}
+              </button>
+              <button type="button" className="ra-btn ra-btn-secondary" onClick={openSelect} disabled={!sceneReady}>
+                {t.swimmer} · {SWIMMERS.find((c) => c.id === swimmerId)?.name ?? 'RADBRO'}
+              </button>
+              <button
+                type="button"
+                className="ra-btn ra-btn-secondary"
+                onClick={() => {
+                  uiClick();
+                  setPanel('satchel');
+                }}
+              >
+                {t.deviceSatchel}
               </button>
               <button
                 type="button"
@@ -375,6 +411,179 @@ export default function RadbroReefRun() {
         </>
       )}
 
+      {sceneReady && gameScreen === 'select' && panel === null && (
+        <div className="ra-select-layer">
+          <div className="ra-select-panel">
+            <h2 className="ra-select-title">{t.selectTitle}</h2>
+            <p className="ra-select-hint">{t.selectHint}</p>
+            <div className="ra-stat-block rr-select-stats">
+              {(() => {
+                const s = CHARACTER_STATS[swimmerId];
+                return (
+                  <>
+                    <div>{starsRow('Speed', s.speed)}</div>
+                    {swimmerId === 'clawb' ? (
+                      <div>Breath (O₂) ★★★★★ — lawbster lungs (unlimited underwater)</div>
+                    ) : (
+                      <div>{starsRow('Breath (O₂)', s.oxygen)}</div>
+                    )}
+                    <div>{starsRow('Armor', s.armor)}</div>
+                    <p className="rr-select-note">
+                      {swimmerId === 'clawb' ? (
+                        <>
+                          Clawb does not use the O₂ meter — dodge coral and protect armor. Milady &amp; Radbro rely on
+                          timed O₂ tanks (tighter spacing at depth) plus bonus pickups.
+                        </>
+                      ) : (
+                        <>
+                          O₂ tanks spawn on a timer (spacing widens as depth increases) and randomly from the pickup
+                          table — collect them to keep swimming.
+                        </>
+                      )}
+                    </p>
+                  </>
+                );
+              })()}
+            </div>
+            <div className="ra-select-chips">
+              {SWIMMERS.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  className={`ra-chip ${swimmerId === c.id ? 'ra-chip-active' : ''}`}
+                  onClick={() => {
+                    uiClick();
+                    setSwimmerId(c.id);
+                  }}
+                >
+                  <span className="ra-chip-dot" style={{ background: c.color }} aria-hidden />
+                  {c.name}
+                </button>
+              ))}
+            </div>
+            <div className="ra-select-actions">
+              <button type="button" className="ra-btn" onClick={beginRun}>
+                {t.confirm}
+              </button>
+              <button
+                type="button"
+                className="ra-btn ra-btn-secondary"
+                onClick={() => {
+                  uiClick();
+                  goMenu();
+                }}
+              >
+                {t.back}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {panel === 'satchel' && (
+        <div className="ra-gameover-layer" role="dialog" aria-label={t.deviceSatchel}>
+          <div className="ra-panel rw-console-page rr-satchel-panel">
+            <h2>
+              {t.deviceSatchel}
+              {lang === 'en' && <span className="rw-zh"> · 潜水背包</span>}
+            </h2>
+            {(() => {
+              const names = SATCHEL_ITEM_NAMES[lang];
+              const byKind = progress?.trash_by_kind ?? {};
+              const supplies: { key: string; latin?: string; strip: string; count: number }[] = [
+                { key: 'trash', strip: `${SATCHEL_STRIP_BASE}/strip_trash.webp`, count: progress?.trash_collected ?? 0 },
+                { key: 'coin', strip: `${SATCHEL_STRIP_BASE}/strip_coin.webp`, count: progress?.coins_collected ?? 0 },
+                { key: 'cheese', strip: `${SATCHEL_STRIP_BASE}/strip_cheese.webp`, count: progress?.cheese_collected ?? 0 },
+                { key: 'peptides', strip: `${SATCHEL_STRIP_BASE}/strip_peptides.webp`, count: progress?.peptides_collected ?? 0 },
+              ];
+              const specimens = TRASH_VARIANTS.map((v) => ({
+                key: v.id,
+                latin: v.latin,
+                strip: `${SATCHEL_STRIP_BASE}/strip_trash_${v.id}.webp`,
+                count: byKind[v.id] ?? 0,
+              }));
+              const hauled = [...supplies, ...specimens].some((e) => e.count > 0);
+              const focused = [...supplies, ...specimens].find((e) => e.key === logFocus && e.count > 0) ?? null;
+              const slot = (e: { key: string; strip: string; count: number }) => (
+                <button
+                  key={e.key}
+                  type="button"
+                  className={`rw-slot rw-slot-btn${logFocus === e.key ? ' rw-slot-focus' : ''}`}
+                  onClick={() => {
+                    uiClick();
+                    setLogFocus(e.key);
+                  }}
+                  onMouseEnter={() => setLogFocus(e.key)}
+                  aria-label={names[e.key] ?? e.key}
+                >
+                  <span className="rw-sprite" style={{ backgroundImage: `url(${e.strip})` }} role="img" aria-hidden />
+                  <span>{e.count}</span>
+                </button>
+              );
+              return (
+                <div className="rr-satchel-body">
+                  {progressSync === 'signed-out' && <p className="rw-satchel-note">{t.saSatchelSignIn}</p>}
+                  {!hauled ? (
+                    <div className="rw-satchel">
+                      <p className="rw-satchel-note">{t.deviceSatchelEmpty}</p>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="rw-satchel">{supplies.map(slot)}</div>
+                      <div className="rw-log-sub">
+                        {t.satchelJunkLog}
+                        {lang === 'en' && <span className="rw-zh">· 垃圾图鉴</span>}
+                        <span className="rw-drawer-hint">{touchUi ? t.satchelLogHintTouch : t.satchelLogHint}</span>
+                      </div>
+                      <div className="rw-satchel rw-junklog">
+                        {specimens.map((e) =>
+                          e.count > 0 ? (
+                            slot(e)
+                          ) : (
+                            <div key={e.key} className="rw-slot rw-slot-locked" title={t.satchelUndiscovered}>
+                              <span>?</span>
+                            </div>
+                          ),
+                        )}
+                      </div>
+                      {focused && (
+                        <div className="rw-lognote" aria-live="polite">
+                          <span
+                            className="rw-sprite rw-sprite-lg"
+                            style={{ backgroundImage: `url(${focused.strip})` }}
+                            role="img"
+                            aria-label={names[focused.key] ?? focused.key}
+                          />
+                          <div className="rw-lognote-text">
+                            <b>{names[focused.key] ?? focused.key}</b>
+                            {focused.latin ? <i>{focused.latin}</i> : null}
+                            <span>
+                              ×{focused.count} {t.satchelHauled}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              );
+            })()}
+            <div className="ra-gameover-actions">
+              <button
+                type="button"
+                className="ra-btn"
+                onClick={() => {
+                  uiClick();
+                  setPanel(gameScreen === 'gameover' ? null : 'menu');
+                }}
+              >
+                {t.ok}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {panel === 'brief' && (
         <div className="ra-gameover-layer" role="dialog" aria-label="Mission brief">
           <div className="ra-gameover-panel ra-brief-panel">
@@ -392,7 +601,7 @@ export default function RadbroReefRun() {
                 className="ra-btn ra-btn-secondary"
                 onClick={() => {
                   uiClick();
-                  setPanel('menu');
+                  goMenu();
                 }}
               >
                 {t.back}
@@ -537,6 +746,7 @@ export default function RadbroReefRun() {
                 <span style={{ opacity: 0.85 }}>{runStatsHud.coins} {t.coins}</span>
               </p>
             )}
+            {progressSync === 'signed-out' && <p className="ra-brief-hint">{t.saSatchelSignIn}</p>}
             <div className="ra-gameover-actions">
               <button type="button" className="ra-btn" onClick={beginRun}>
                 {t.retry}

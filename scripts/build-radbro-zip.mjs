@@ -42,6 +42,15 @@ console.log(
     `(omitted ${RADBRO_OMITTED_ASSETS.length}: ${RADBRO_OMITTED_ASSETS.join(', ')})`,
 );
 
+// Satchel item strips for the menu's haul grid: the four supplies plus one per trash
+// variant. Served from ./satchel/ beside index.html (RadbroReefRun's SATCHEL_STRIP_BASE).
+const SATCHEL_SRC = path.join(ROOT, 'public', 'assets', 'satchel');
+const SATCHEL_DST = path.join(DIST, 'satchel');
+mkdirSync(SATCHEL_DST, { recursive: true });
+const strips = readdirSync(SATCHEL_SRC).filter((f) => /^strip_(trash|coin|cheese|peptides)/.test(f));
+for (const name of strips) cpSync(path.join(SATCHEL_SRC, name), path.join(SATCHEL_DST, name));
+console.log(`[radbro] ${strips.length} satchel strips`);
+
 console.log('[radbro] zipping…');
 rmSync(ZIP, { force: true });
 // PowerShell Compress-Archive: zip the CONTENTS of dist-radbro (index.html at ZIP root).
