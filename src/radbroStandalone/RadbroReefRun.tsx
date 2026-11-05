@@ -52,6 +52,14 @@ function runEndSummary(reason: RunEndReason, t: ReefStrings): string {
   }
 }
 
+/**
+ * The how-to headings carry a leading emoji for lawb.xyz's cards. The kit's mono face has no
+ * glyph for some of them (they print as an empty box), so pages here show the words alone.
+ */
+function plainLabel(label: string): string {
+  return label.replace(/^[^\p{L}\p{N}]+/u, '');
+}
+
 /** Menu click blip — the menus were silent before. Also nudges the mobile audio unlock. */
 function uiClick(): void {
   reefSfx.resume();
@@ -121,6 +129,17 @@ export default function RadbroReefRun() {
   }, []);
   const t = REEF_STRINGS[lang];
   const [briefSeen, setBriefSeen] = useState(false);
+  /** The device's clock complication (same as lawb.xyz's menu). */
+  const [surfaceTime, setSurfaceTime] = useState(() =>
+    new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }),
+  );
+  useEffect(() => {
+    const id = setInterval(
+      () => setSurfaceTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })),
+      30_000,
+    );
+    return () => clearInterval(id);
+  }, []);
   const [touchUi] = useState<boolean>(prefersTouchInput);
   const [tapFlash, setTapFlash] = useState<-1 | 0 | 1>(0);
   const [throttleMode, setThrottleMode] = useState<-1 | 0 | 1>(0);
@@ -306,7 +325,7 @@ export default function RadbroReefRun() {
 
   return (
     <div
-      className={`ra-root rr-standalone rr-screen-${gameScreen}`}
+      className={`ra-root rr-standalone rr-screen-${gameScreen} rr-panel-${panel ?? 'none'}`}
       role="application"
       aria-label="Radbro Reef Run"
     >
@@ -327,18 +346,20 @@ export default function RadbroReefRun() {
 
       {!sceneReady && (
         <div className="rr-boot" aria-live="polite">
-          <p className="rr-boot-title">RADBRO REEF RUN</p>
-          <div className="rr-boot-bar">
-            <div className="rr-boot-fill" style={{ width: `${bootPct}%` }} />
+          <div className="ra-panel rw-console-page rr-boot-card">
+            <div className="rw-wordmark">RADBRO REEF<span>RUN</span></div>
+            <div className="rr-boot-bar">
+              <div className="rr-boot-fill" style={{ width: `${bootPct}%` }} />
+            </div>
+            <p className="rr-boot-label">{bootProgress.label}…</p>
           </div>
-          <p className="rr-boot-label">{bootProgress.label}…</p>
         </div>
       )}
       {bootError && (
         <div className="ra-gameover-layer">
-          <div className="ra-gameover-panel">
-            <h2 className="ra-gameover-title">{t.loadFailed}</h2>
-            <p className="ra-gameover-sub">{bootError}</p>
+          <div className="ra-panel rw-console-page rr-page">
+            <h2>{t.loadFailed}</h2>
+            <p>{bootError}</p>
             <div className="ra-gameover-actions">
               <button type="button" className="ra-btn" onClick={() => window.location.reload()}>
                 {t.reload}
@@ -350,40 +371,78 @@ export default function RadbroReefRun() {
 
       {sceneReady && panel === 'menu' && gameScreen === 'menu' && (
         <div className="rr-menu-layer">
-          <div className="rr-menu-panel">
-            <p className="rr-menu-kicker">{t.presents}</p>
-            <h1 className="rr-menu-title">RADBRO REEF RUN</h1>
-            <p className="rr-menu-sub">{t.menuTagline}</p>
-            {best > 0 && <p className="rr-menu-best">{t.bestDive} · {best}s</p>}
-            <div className="ra-gameover-actions">
-              <button type="button" className="ra-btn" onClick={beginRun} disabled={!sceneReady}>
-                ▶ {t.startRun}
-              </button>
-              <button type="button" className="ra-btn ra-btn-secondary" onClick={openSelect} disabled={!sceneReady}>
-                {t.swimmer} · {SWIMMERS.find((c) => c.id === swimmerId)?.name ?? 'RADBRO'}
-              </button>
-              <button
-                type="button"
-                className="ra-btn ra-btn-secondary"
-                onClick={() => {
-                  uiClick();
-                  setPanel('satchel');
-                }}
-              >
-                {t.deviceSatchel}
-              </button>
-              <button
-                type="button"
-                className="ra-btn ra-btn-secondary"
-                onClick={() => {
-                  uiClick();
-                  setPanel('howto');
-                }}
-              >
-                {t.howTo}
-              </button>
+          {/* The dive-device kit from lawb.xyz's menu (reefArcadeMenu.css .rw-*), with the
+              wallet-only parts left out — this build has no wallet. */}
+          <div className="ra-menu rw-menu">
+            <div className="rw-device">
+              <span className="rw-screw rw-screw-tl" aria-hidden /><span className="rw-screw rw-screw-tr" aria-hidden />
+              <span className="rw-screw rw-screw-bl" aria-hidden /><span className="rw-screw rw-screw-br" aria-hidden />
+
+              <div className="rw-brand-row">
+                <div className="rw-wordmark">RADBRO REEF<span>RUN</span></div>
+                <div className="rw-model-no">LAWB INSTRUMENTS<br />RR-2K5 · 200m</div>
+              </div>
+
+              <div className="rw-screen">
+                <div className="rw-comps">
+                  <button type="button" className="rw-comp" onClick={toggleSfx}>
+                    <span className="rw-comp-ico" aria-hidden>{sfxMuted ? '🔇' : '🔊'}</span>
+                    <span><b>{t.sound}</b><span>{sfxMuted ? t.soundOff : t.soundOn} · M</span></span>
+                  </button>
+                  <button type="button" className="rw-comp" onClick={toggleLang} aria-label="Switch language">
+                    <span className="rw-comp-ico" aria-hidden>文</span>
+                    <span><b>{lang === 'en' ? '中文' : 'EN'}</b></span>
+                  </button>
+                  <div className="rw-clock">
+                    {surfaceTime}
+                    <small>{t.deviceSurfaceTime}</small>
+                  </div>
+                </div>
+
+                <div className="rw-instruments">
+                  <div className="rw-gauges">
+                    <div className="rw-gauge">
+                      <div className="rw-gauge-lab">{t.deviceBestDive}</div>
+                      <div className="rw-seg">{best > 0 ? <>{best}<small>s</small></> : <>—</>}</div>
+                    </div>
+                    <div className="rw-gauge">
+                      <div className="rw-gauge-lab">{SATCHEL_ITEM_NAMES[lang].trash?.toUpperCase()}</div>
+                      <div className="rw-seg">{progress?.trash_collected ?? 0}</div>
+                    </div>
+                  </div>
+
+                  <div className="rw-center">
+                    <button type="button" className="rw-btn rw-btn-go" onClick={beginRun} disabled={!sceneReady}>
+                      <span className="rw-key">1</span>{t.startRun}<small>{t.startMeta}</small>
+                    </button>
+                    <button type="button" className="rw-btn" onClick={openSelect} disabled={!sceneReady}>
+                      <span className="rw-key">2</span>{t.swimmer}
+                      <small>{SWIMMERS.find((c) => c.id === swimmerId)?.name ?? 'RADBRO'}</small>
+                    </button>
+                    <button
+                      type="button"
+                      className="rw-btn"
+                      onClick={() => {
+                        uiClick();
+                        setPanel('howto');
+                      }}
+                    >
+                      <span className="rw-key">3</span>{t.howTo}<small>{t.saHowToMeta}</small>
+                    </button>
+                    <button
+                      type="button"
+                      className="rw-btn"
+                      onClick={() => {
+                        uiClick();
+                        setPanel('satchel');
+                      }}
+                    >
+                      <span className="rw-key">4</span>{t.saSatchel}<small>{t.saSatchelMeta}</small>
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
-            <p className="ra-brief-hint">{t.saMenuHint}</p>
           </div>
         </div>
       )}
@@ -413,10 +472,10 @@ export default function RadbroReefRun() {
 
       {sceneReady && gameScreen === 'select' && panel === null && (
         <div className="ra-select-layer">
-          <div className="ra-select-panel">
-            <h2 className="ra-select-title">{t.selectTitle}</h2>
-            <p className="ra-select-hint">{t.selectHint}</p>
-            <div className="ra-stat-block rr-select-stats">
+          <div className="ra-select-panel ra-panel rw-console-page">
+            <h2>{t.selectTitle}</h2>
+            <p className="rr-select-hint">{t.selectHint}</p>
+            <div className="rr-select-stats">
               {(() => {
                 const s = CHARACTER_STATS[swimmerId];
                 return (
@@ -445,19 +504,20 @@ export default function RadbroReefRun() {
                 );
               })()}
             </div>
-            <div className="ra-select-chips">
+            <div className="rr-select-chips">
               {SWIMMERS.map((c) => (
                 <button
                   key={c.id}
                   type="button"
-                  className={`ra-chip ${swimmerId === c.id ? 'ra-chip-active' : ''}`}
+                  className={`rw-comp${swimmerId === c.id ? ' rr-comp-on' : ''}`}
+                  aria-pressed={swimmerId === c.id}
                   onClick={() => {
                     uiClick();
                     setSwimmerId(c.id);
                   }}
                 >
                   <span className="ra-chip-dot" style={{ background: c.color }} aria-hidden />
-                  {c.name}
+                  <span><b>{c.name}</b></span>
                 </button>
               ))}
             </div>
@@ -482,7 +542,7 @@ export default function RadbroReefRun() {
 
       {panel === 'satchel' && (
         <div className="ra-gameover-layer" role="dialog" aria-label={t.deviceSatchel}>
-          <div className="ra-panel rw-console-page rr-satchel-panel">
+          <div className="ra-panel rw-console-page rr-page">
             <h2>
               {t.deviceSatchel}
               {lang === 'en' && <span className="rw-zh"> · 潜水背包</span>}
@@ -586,8 +646,8 @@ export default function RadbroReefRun() {
 
       {panel === 'brief' && (
         <div className="ra-gameover-layer" role="dialog" aria-label="Mission brief">
-          <div className="ra-gameover-panel ra-brief-panel">
-            <h2 className="ra-gameover-title">{t.briefTitle}</h2>
+          <div className="ra-panel rw-console-page rr-page">
+            <h2>{t.briefTitle}</h2>
             <div className="ra-brief-body">
               <p>{t.briefP1}</p>
               <p>{t.briefP2}</p>
@@ -614,20 +674,20 @@ export default function RadbroReefRun() {
 
       {panel === 'howto' && (
         <div className="ra-gameover-layer" role="dialog" aria-label="How to play">
-          <div className="ra-gameover-panel ra-brief-panel">
-            <h2 className="ra-gameover-title">{t.howtoTitle}</h2>
+          <div className="ra-panel rw-console-page rr-page">
+            <h2>{t.howtoTitle}</h2>
             <div className="ra-brief-body">
               <p>
-                <strong>{t.howtoMission}</strong> — {t.howtoMissionBody}
+                <strong>{plainLabel(t.howtoMission)}</strong> — {t.howtoMissionBody}
               </p>
               <p>
-                <strong>{t.howtoSteer}</strong> — {t.howtoSteerBody}
+                <strong>{plainLabel(t.howtoSteer)}</strong> — {t.howtoSteerBody}
               </p>
               <p>
-                <strong>{t.howtoSurvive}</strong> — {t.howtoSurviveBody}
+                <strong>{plainLabel(t.howtoSurvive)}</strong> — {t.howtoSurviveBody}
               </p>
               <p>
-                <strong>{t.howtoGrab}</strong> — {t.howtoGrabBody}
+                <strong>{plainLabel(t.howtoGrab)}</strong> — {t.howtoGrabBody}
               </p>
             </div>
             <div className="ra-gameover-actions">
@@ -649,17 +709,22 @@ export default function RadbroReefRun() {
       {gameScreen === 'play' && (
         <div className="ra-play-hud" aria-live="polite">
           <div className="ra-play-hud-top">
-            <div className="ra-play-hud-depth-col">
-              <p className="ra-play-hud-brand">RADBRO REEF RUN</p>
-              {runHud && (
-                <p className="rr-hud-depth">
-                  {t.depth} <span className="ra-play-depth-roman">{runHud.roman}</span> ·{' '}
-                  {Math.floor(runHud.survivalSec)}s · {runHud.speedMultiplier.toFixed(2)}×
-                </p>
-              )}
-            </div>
+            {runHud ? (
+              <div className="rr-plate">
+                <div className="rw-gauge-lab">{t.depth.toUpperCase()}</div>
+                <div className="rw-seg">
+                  {runHud.roman}
+                  <small>
+                    {' '}
+                    {Math.floor(runHud.survivalSec)}s · {runHud.speedMultiplier.toFixed(2)}×
+                  </small>
+                </div>
+              </div>
+            ) : (
+              <span />
+            )}
             {runStatsHud && (
-              <div className="rr-hud-stats">
+              <div className="rr-plate rr-plate-stats">
                 <div className="rr-hud-meter" title="Oxygen">
                   <span>O₂</span>
                   {runStatsHud.oxygenInfinite ? (
@@ -686,14 +751,24 @@ export default function RadbroReefRun() {
                     />
                   </div>
                 </div>
-                <p className="ra-play-stat-line">
-                  <span key={`c${runStatsHud.coins}`} className="ra-play-stat-chip ra-chip-pop" title="Coins">
-                    {runStatsHud.coins}c
+                <div className="rr-hud-counts">
+                  <span key={`c${runStatsHud.coins}`} className="rr-hud-count ra-chip-pop" title="Coins">
+                    <span
+                      className="rr-hud-icon"
+                      style={{ backgroundImage: `url(${SATCHEL_STRIP_BASE}/strip_coin.webp)` }}
+                      aria-hidden
+                    />
+                    {runStatsHud.coins}
                   </span>
-                  <span key={`t${runStatsHud.trash}`} className="ra-play-stat-chip ra-chip-pop" title="Trash">
-                    {runStatsHud.trash}t
+                  <span key={`t${runStatsHud.trash}`} className="rr-hud-count ra-chip-pop" title="Trash">
+                    <span
+                      className="rr-hud-icon"
+                      style={{ backgroundImage: `url(${SATCHEL_STRIP_BASE}/strip_trash.webp)` }}
+                      aria-hidden
+                    />
+                    {runStatsHud.trash}
                   </span>
-                </p>
+                </div>
               </div>
             )}
           </div>
@@ -730,21 +805,36 @@ export default function RadbroReefRun() {
 
       {gameScreen === 'gameover' && panel === null && (
         <div className="ra-gameover-layer">
-          <div className="ra-gameover-panel">
-            <h2 className="ra-gameover-title">{t.gameOver}</h2>
-            <p className="ra-gameover-depth">
-              {Math.floor(lastSurvival)}s {t.dived}
-              {best > 0 && <span className="ra-gameover-time"> · {t.best} {best}s</span>}
-            </p>
-            <p className="ra-gameover-sub">
-              {lastRunEndReason ? runEndSummary(lastRunEndReason, t) : t.swimAgain}
-            </p>
+          <div className="ra-panel rw-console-page rr-page">
+            <h2>{t.gameOver}</h2>
+            <div className="rr-readout">
+              <div className="rw-gauge">
+                <div className="rw-gauge-lab">{t.dived.toUpperCase()}</div>
+                <div className="rw-seg">{Math.floor(lastSurvival)}<small>s</small></div>
+              </div>
+              {best > 0 && (
+                <div className="rw-gauge">
+                  <div className="rw-gauge-lab">{t.best.toUpperCase()}</div>
+                  <div className="rw-seg">{best}<small>s</small></div>
+                </div>
+              )}
+            </div>
+            <p>{lastRunEndReason ? runEndSummary(lastRunEndReason, t) : t.swimAgain}</p>
             {runStatsHud && (
-              <p className="ra-gameover-sub">
-                🗑 <strong>{t.thankYou.replace('{n}', String(runStatsHud.trash))}</strong>
-                <br />
-                <span style={{ opacity: 0.85 }}>{runStatsHud.coins} {t.coins}</span>
-              </p>
+              <div className="rw-lognote rr-over-haul">
+                <span
+                  className="rw-sprite rw-sprite-lg"
+                  style={{ backgroundImage: `url(${SATCHEL_STRIP_BASE}/strip_trash.webp)` }}
+                  role="img"
+                  aria-hidden
+                />
+                <div className="rw-lognote-text">
+                  <b>{t.thankYou.replace('{n}', String(runStatsHud.trash))}</b>
+                  <span>
+                    {runStatsHud.coins} {t.coins}
+                  </span>
+                </div>
+              </div>
             )}
             {progressSync === 'signed-out' && <p className="ra-brief-hint">{t.saSatchelSignIn}</p>}
             <div className="ra-gameover-actions">

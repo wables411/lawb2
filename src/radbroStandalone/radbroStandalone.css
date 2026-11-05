@@ -1,6 +1,23 @@
-/* Standalone-only chrome for RADBRO REEF RUN (everything else reuses reefArcadeMenu.css). */
+/*
+ * Standalone-only chrome for RADBRO REEF RUN.
+ *
+ * Every screen uses lawb.xyz's dive-device kit (reefArcadeMenu.css: .rw-device for the menu,
+ * .ra-panel.rw-console-page for pages, .rw-* parts inside them). What lives here is only what
+ * this build needs on top: layout for the portal's short frame, and the kit's look applied to
+ * the pieces that sit straight on the 3D view (HUD plates, touch hints, corner buttons).
+ */
 
 .rr-standalone {
+  /* The kit's tokens, for the pieces outside a .rw-device / .rw-console-page. */
+  --rw-lcd: #dff0e9;
+  --rw-lcd-deep: #cfe8df;
+  --rw-lcd-head: #bfe3d6;
+  --rw-line: #8fc9b6;
+  --rw-navy: #1d3a5f;
+  --rw-ink: #2c4a43;
+  --rw-ink-dim: #6d8f86;
+  --rw-case: #f4f8f7;
+  --rr-kit-font: 'M PLUS 1 Code', 'MS Gothic', ui-monospace, monospace;
   position: fixed;
   inset: 0;
   overflow: hidden;
@@ -13,51 +30,67 @@
   inset: 0;
 }
 
-/* Boot overlay */
+/* ── Pages (brief, how to play, game over, load failed, satchel, boot card) ── */
+.rr-page {
+  margin: auto;
+  text-align: left;
+}
+
+.rr-page h2 {
+  margin-top: 0;
+}
+
+/* The world stays visible behind a page; the kit's panels are light and need no blackout. */
+.rr-standalone .ra-gameover-layer {
+  background: rgba(2, 14, 22, 0.5);
+}
+
+.rr-standalone .rw-console-page .ra-brief-hint {
+  color: var(--rw-ink-dim);
+}
+
+.rr-standalone .rw-console-page .ra-brief-body {
+  color: var(--rw-ink);
+}
+
+/* ── Boot ── */
 .rr-boot {
   position: absolute;
   inset: 0;
   z-index: 30;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 14px;
-  background: radial-gradient(ellipse at 50% 35%, #0d4763 0%, #03121d 75%);
-  color: #d6eef4;
+  padding: 18px;
+  background: #1f7d97;
 }
 
-.rr-boot-title {
-  margin: 0;
-  font-size: 22px;
-  letter-spacing: 0.3em;
-  color: #8ff2df;
-  text-shadow: 0 0 18px rgba(90, 216, 240, 0.5);
+.rr-boot-card {
+  width: min(360px, 100%);
 }
 
 .rr-boot-bar {
-  width: min(300px, 70vw);
-  height: 8px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
+  margin: 14px 0 8px;
+  height: 10px;
+  border-radius: 5px;
+  border: 1.5px solid var(--rw-line);
+  background: #fff;
   overflow: hidden;
 }
 
 .rr-boot-fill {
   height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #2fb1a5, #8ff2df);
+  background: var(--rw-navy);
   transition: width 0.3s ease-out;
 }
 
 .rr-boot-label {
   margin: 0;
-  font-size: 12px;
-  letter-spacing: 0.18em;
-  color: rgba(214, 238, 244, 0.7);
+  font-size: 10.5px;
+  color: var(--rw-ink-dim);
 }
 
-/* Main menu */
+/* ── Main menu: the device, in two columns (no wallet here, so no diver-ID pane) ── */
 .rr-menu-layer {
   position: absolute;
   inset: 0;
@@ -69,48 +102,40 @@
   pointer-events: none;
 }
 
-.rr-menu-panel {
+.rr-menu-layer .rw-menu {
   pointer-events: auto;
-  text-align: center;
-  padding: 26px 30px;
-  border-radius: 12px;
-  background: rgba(3, 18, 30, 0.78);
-  border: 1px solid rgba(120, 220, 210, 0.3);
-  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
-  color: #d6eef4;
-  max-width: 420px;
+  width: 100%;
+  max-width: 620px;
 }
 
-.rr-menu-kicker {
-  margin: 0 0 6px;
-  font-size: 10px;
-  letter-spacing: 0.32em;
-  color: rgba(232, 160, 191, 0.85);
+.rr-standalone .rw-instruments {
+  grid-template-columns: 170px 1fr;
 }
 
-.rr-menu-title {
-  margin: 0 0 8px;
-  font-size: 28px;
-  letter-spacing: 0.18em;
-  color: #8ff2df;
-  text-shadow: 0 0 22px rgba(90, 216, 240, 0.45);
+@media (max-width: 840px) {
+  .rr-standalone .rw-instruments {
+    grid-template-columns: 1fr;
+  }
 }
 
-.rr-menu-sub {
-  margin: 0 0 10px;
-  font-size: 12px;
-  letter-spacing: 0.12em;
-  color: rgba(214, 238, 244, 0.75);
+/* On phones lawb.xyz stretches the device into a full-height app screen; this one has
+   less on it, so it stays a card that hugs its contents. */
+@media (max-width: 700px) {
+  .rr-standalone .rw-menu {
+    height: auto;
+    max-height: calc(100dvh - 24px);
+  }
+
+  .rr-standalone .rw-device {
+    min-height: 0;
+    border-radius: 22px;
+    border-width: 2.5px;
+    padding-top: 10px;
+    padding-bottom: 12px;
+  }
 }
 
-.rr-menu-best {
-  margin: 0 0 6px;
-  font-size: 12px;
-  letter-spacing: 0.18em;
-  color: #ffe066;
-}
-
-/* Sound toggle: always reachable (mobile players can't press M mid-run). */
+/* ── Corner buttons: sound + language, always reachable (no M key on a phone) ── */
 .rr-sound-btn {
   position: absolute;
   top: 10px;
@@ -118,19 +143,29 @@
   z-index: 25;
   width: 38px;
   height: 38px;
-  border-radius: 50%;
-  border: 1px solid rgba(120, 220, 210, 0.3);
-  background: rgba(3, 18, 30, 0.6);
+  border-radius: 9px;
+  border: 1.5px solid var(--rw-line);
+  background: #fff;
+  font-family: var(--rr-kit-font);
   font-size: 16px;
   line-height: 1;
   cursor: pointer;
-  color: #d6eef4;
+  color: var(--rw-navy);
+}
+
+.rr-sound-btn:hover {
+  background: var(--rw-lcd-deep);
 }
 
 .rr-lang-btn {
   top: 54px;
   font-size: 13px;
-  letter-spacing: 0.04em;
+  font-weight: 700;
+}
+
+/* The device carries its own sound and language controls. */
+.rr-panel-menu .rr-sound-btn {
+  display: none;
 }
 
 @media (max-width: 520px) {
@@ -143,9 +178,7 @@
   .rr-lang-btn {
     bottom: calc(140px + env(safe-area-inset-bottom, 0px));
   }
-}
 
-@media (max-width: 520px) {
   /* The swimmer panel docks at the bottom on phones, right where these buttons sit during
      a run — on that screen they go back to the top corner. */
   .rr-screen-select .rr-sound-btn {
@@ -159,20 +192,7 @@
   }
 }
 
-/* Swimmer select (the panel itself is reefArcadeMenu.css's .ra-select-*) */
-.rr-select-stats {
-  margin-bottom: 14px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: rgba(255, 255, 255, 0.82);
-}
-
-.rr-select-note {
-  margin: 8px 0 0;
-  font-size: 11px;
-  opacity: 0.75;
-}
-
+/* ── Swimmer select ── */
 /*
  * The portal frame is short and wide (1280x720, scaled down on smaller screens).
  * lawb.xyz's tablet rules centre this panel, which here lands on top of the swimmers
@@ -180,118 +200,229 @@
  */
 .rr-standalone .ra-select-layer {
   align-items: flex-end;
-  padding: 12px;
+  padding: 16px;
 }
 
 .rr-standalone .ra-select-panel {
   max-width: 480px;
 }
 
+.rr-select-hint {
+  margin: 0 0 12px;
+  font-size: 10.5px;
+  color: var(--rw-ink-dim);
+}
+
+.rr-select-stats {
+  margin-bottom: 12px;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--rw-navy);
+}
+
+.rr-select-note {
+  margin: 6px 0 0;
+  font-size: 10.5px;
+}
+
+.rr-select-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.rr-select-chips .rw-comp {
+  flex: 1;
+  justify-content: center;
+  padding: 9px 10px;
+}
+
+.rr-select-chips .ra-chip-dot {
+  flex: none;
+}
+
+/* Chosen swimmer — the kit's focus ring (same as a focused satchel slot). */
+.rr-comp-on {
+  border-color: var(--rw-navy);
+  box-shadow: 0 0 0 2px rgba(29, 58, 95, 0.16);
+}
+
 @media (max-height: 760px) {
   .rr-standalone .ra-select-panel {
-    padding: 12px 16px;
+    padding: 14px 16px;
   }
 
-  .rr-standalone .ra-select-title {
-    margin-bottom: 6px;
+  .rr-standalone .ra-select-panel h2 {
+    margin-bottom: 8px;
   }
 
-  .rr-standalone .ra-select-hint,
-  .rr-standalone .rr-select-note {
+  .rr-select-hint,
+  .rr-select-note {
     display: none;
   }
 
-  .rr-standalone .rr-select-stats {
+  .rr-select-stats {
     display: flex;
     flex-wrap: wrap;
-    justify-content: center;
-    gap: 2px 14px;
+    gap: 0 14px;
     margin-bottom: 10px;
-    font-size: 11px;
+    font-size: 10.5px;
   }
 
-  .rr-standalone .ra-select-chips {
+  .rr-select-chips {
     margin-bottom: 10px;
   }
 }
 
-/* Satchel (the slots, sprites and field notes are reefArcadeMenu.css's .rw-*) */
-.rr-satchel-panel {
-  margin: auto;
-  text-align: left;
-}
-
+/* ── Satchel page (slots, sprites and field notes are the kit's .rw-*) ── */
 .rr-satchel-body {
   margin: 10px 0 14px;
 }
 
-/* HUD extras */
-.rr-hud-depth {
-  margin: 4px 0 0;
-  font-size: 12px;
-  letter-spacing: 0.14em;
-  color: rgba(214, 238, 244, 0.85);
+/* ── Game over ── */
+.rr-readout {
+  display: flex;
+  gap: 26px;
+  margin: 2px 0 10px;
 }
 
-.rr-hud-stats {
+.rr-over-haul {
+  margin: 12px 0 14px;
+}
+
+/* ── In-game HUD: two small instrument plates ── */
+.rr-plate {
+  pointer-events: none;
+  background: var(--rw-lcd);
+  border: 2px solid var(--rw-line);
+  border-radius: 12px;
+  box-shadow: 0 0 0 3px var(--rw-case);
+  padding: 7px 12px 8px;
+  color: var(--rw-ink);
+  font-family: var(--rr-kit-font);
+}
+
+.rr-plate .rw-seg {
+  font-size: 22px;
+  line-height: 1.1;
+}
+
+.rr-plate-stats {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
-  font-size: 11px;
-  color: rgba(214, 238, 244, 0.85);
+  gap: 5px;
   /* Clear of the sound / language buttons parked in the top-right corner. */
   margin-right: 52px;
-}
-
-@media (max-width: 520px) {
-  /* On phones those buttons sit bottom-right instead (see .rr-sound-btn above). */
-  .rr-hud-stats {
-    margin-right: 0;
-  }
 }
 
 .rr-hud-meter {
   display: flex;
   align-items: center;
-  gap: 6px;
-  letter-spacing: 0.14em;
+  gap: 8px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--rw-navy);
+}
+
+.rr-hud-meter > span:first-child {
+  width: 26px;
 }
 
 .rr-hud-bar {
   width: 110px;
-  height: 7px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
+  height: 8px;
+  border-radius: 4px;
+  border: 1.5px solid var(--rw-line);
+  background: #fff;
   overflow: hidden;
 }
 
 .rr-hud-fill {
   height: 100%;
-  border-radius: 999px;
   transition: width 0.2s ease-out;
 }
 
 .rr-hud-fill-o2 {
-  background: linear-gradient(90deg, #37a6d8, #8fd8ff);
+  background: #4aa9d6;
 }
 
 .rr-hud-fill-arm {
-  background: linear-gradient(90deg, #2fb17c, #8ff2df);
+  background: #3fae84;
 }
 
 .rr-hud-inf {
-  font-size: 10px;
-  letter-spacing: 0.12em;
-  color: #8fd8ff;
+  font-size: 9.5px;
+  font-weight: 400;
+  color: var(--rw-ink-dim);
+}
+
+.rr-hud-counts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.rr-hud-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--rw-navy);
+  font-variant-numeric: tabular-nums;
+}
+
+/* First frame of the kit's 12-frame item strip, at half size and standing still. */
+.rr-hud-icon {
+  width: 19px;
+  height: 19px;
+  background-size: 228px 19px;
+  background-repeat: no-repeat;
 }
 
 @media (max-width: 520px) {
-  .rr-menu-title {
-    font-size: 22px;
+  .rr-plate {
+    padding: 5px 9px 6px;
+    border-radius: 10px;
+  }
+
+  .rr-plate .rw-seg {
+    font-size: 18px;
+  }
+
+  /* On phones the corner buttons sit bottom-right instead. */
+  .rr-plate-stats {
+    margin-right: 0;
   }
 
   .rr-hud-bar {
-    width: 84px;
+    width: 78px;
   }
+}
+
+/* ── Touch hints, in the kit's colours ── */
+.rr-standalone .ra-touch-side,
+.rr-standalone .ra-touch-throttle {
+  font-family: var(--rr-kit-font);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--rw-navy);
+  background: rgba(223, 240, 233, 0.88);
+  border: 1.5px solid var(--rw-line);
+}
+
+.rr-standalone .ra-touch-side {
+  border-radius: 9px;
+}
+
+.rr-standalone .ra-touch-side-flash {
+  background: #e4f6ec;
+  border-color: #77c39a;
+  color: var(--rw-navy);
+}
+
+/* Below the HUD plates rather than beside them. */
+.rr-standalone .ra-touch-throttle {
+  top: calc(78px + env(safe-area-inset-top, 0px));
 }
