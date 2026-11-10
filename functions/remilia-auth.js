@@ -14,8 +14,8 @@
  *
  * Written with the admin SDK on purpose: `remilia_links` is `.write: false` for
  * every client, which is the only reason `verified: true` can be trusted (and
- * why it can gate leaderboard writes). The RemiliaNET token is used once here
- * and never returned to the browser.
+ * why it can gate leaderboard writes). The RemiliaNET tokens are never stored
+ * here; they go back to the signing-in browser only (see sessionFromTokens).
  *
  * Env:
  *   REMILIA_CLIENT_ID              login client id from the developer portal
@@ -108,7 +108,23 @@ async function exchangeCode({ code, codeVerifier, redirectUri, clientId }) {
     return null;
   }
   const body = await res.json().catch(() => null);
-  return body && body.access_token ? body.access_token : null;
+  return body && body.access_token ? body : null;
+}
+
+/**
+ * The user's own RemiliaNET session, handed back to the browser that just signed
+ * in. The login client is public — the browser could have run this exchange
+ * itself — so this exposes nothing a direct exchange would not. It is never
+ * stored server-side; the browser keeps it for the tab session and uses it for
+ * user-delegated calls (chat posting, …) straight against remilia.net.
+ */
+function sessionFromTokens(tokens) {
+  return {
+    access_token: tokens.access_token,
+    refresh_token: typeof tokens.refresh_token === 'string' ? tokens.refresh_token : null,
+    expires_in: Number(tokens.expires_in) > 0 ? Number(tokens.expires_in) : 300,
+    scope: typeof tokens.scope === 'string' ? tokens.scope : null,
+  };
 }
 
 async function fetchMe(accessToken) {
@@ -144,10 +160,10 @@ async function doLink(db, wallet, payload) {
     return json(400, { error: 'invalid_request' });
   }
 
-  const accessToken = await exchangeCode({ code, codeVerifier, redirectUri, clientId });
-  if (!accessToken) return json(502, { error: 'exchange_failed' });
+  const tokens = await exchangeCode({ code, codeVerifier, redirectUri, clientId });
+  if (!tokens) return json(502, { error: 'exchange_failed' });
 
-  const identity = await fetchMe(accessToken);
+  const identity = await fetchMe(tokens.access_token);
   if (!identity) return json(502, { error: 'profile_unavailable' });
 
   const hKey = handleKey(identity.handle);
@@ -184,7 +200,7 @@ async function doLink(db, wallet, payload) {
 
   await db.ref().update(updates);
   console.log('[remilia-auth] linked', identity.handle, '->', wallet.slice(0, 10) + '…');
-  return json(200, { link });
+  return json(200, { link, session: sessionFromTokens(tokens) });
 }
 
 async function doUnlink(db, wallet) {

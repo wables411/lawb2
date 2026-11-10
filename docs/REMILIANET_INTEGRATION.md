@@ -273,3 +273,38 @@ first-visit card):
 
 After a successful link the wallet-connect bonus is re-claimed (it may have been
 refused by the points gate while unlinked) and every strip refreshes.
+
+
+## Posting to remichat from lawb.xyz (2026-11-09)
+
+A signed-in RemiliaNET user can post to global chat from the RemiliaNET chat tab.
+
+- `functions/remilia-auth.js` — the `link` action now also returns `session`
+  (`access_token`, `refresh_token`, `expires_in`, `scope`) to the browser that
+  just signed in. Nothing is stored server-side.
+- `src/remiliaSession.ts` — the session, per wallet, in **sessionStorage** (dies
+  with the tab). `getRemiliaAccessToken()` refreshes against the realm's token
+  endpoint (CORS allows `https://lawb.xyz` because the redirect URI is registered
+  there — probed live), one refresh at a time; `invalid_grant` clears it.
+  **This is the token source for every future user-delegated feature**
+  (`/me/stats`, pokes, friends, beetle, notifications).
+- `src/remiliaChat.ts` — `POST /global-chat/messages` straight from the browser
+  (`/api/*` is CORS-open for bearer requests). One retry after a forced refresh
+  on 401; every documented failure maps to one sentence.
+- `src/components/RemichatFeed.tsx` — the composer. The created message is shown
+  at once and merged by id when the mirror catches up (≤ ~2 min).
+- Tests: `tests/remiliaChat.test.cjs`.
+
+Things to know:
+
+- **Scopes are set on the client in the developer portal**, not in the login
+  request. Posting needs `remilia:chat.write` on `tpa-lawb-xyz`. If the grant is
+  missing the composer says so and links to remilia.net; after the owner adds the
+  scope, users sign in again to get a token that carries it.
+- A link made before this change has no session — the footer shows **Reconnect
+  to post**, which re-runs the same sign-in (no typing if the RemiliaNET session
+  is still alive). Same after the tab is closed.
+- Trade-off taken: a RemiliaNET token now lives in the browser (tab-scoped). The
+  alternative — refresh tokens for every user in our database, posts proxied
+  through a function — was rejected: a credential store to leak, and a function
+  invocation per message.

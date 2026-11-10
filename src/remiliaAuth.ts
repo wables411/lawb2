@@ -17,8 +17,9 @@
  *
  * The code, the PKCE verifier and a Firebase ID token proving the wallet session
  * go to /.netlify/functions/remilia-auth, which does the token exchange, reads
- * /api/v1/me and writes the verified link with the admin SDK. No RemiliaNET token
- * ever lands in browser storage.
+ * /api/v1/me and writes the verified link with the admin SDK. The function hands
+ * the user's RemiliaNET session back; it lives in sessionStorage for this tab only
+ * (remiliaSession.ts) and is what lets the user post to chat from here.
  */
 import {
   REMILIA_AUTHORIZE_URL,
@@ -35,6 +36,7 @@ import {
   type RemiliaPending,
 } from './identity';
 import { invalidateRemiliaLink, type RemiliaLink } from './remiliaLink';
+import { clearRemiliaSession, saveRemiliaSession } from './remiliaSession';
 
 const POPUP_TIMEOUT_MS = 3 * 60 * 1000;
 const POPUP_FEATURES = 'width=520,height=720,noopener=no';
@@ -154,10 +156,12 @@ async function exchangeCode(
       firebase_id_token: idToken,
     }),
   });
-  const body = (await res.json().catch(() => ({}))) as { link?: RemiliaLink; error?: string };
+  const body = (await res.json().catch(() => ({}))) as { link?: RemiliaLink; session?: unknown; error?: string };
   if (!res.ok || !body.link) {
     throw new RemiliaLinkError(body.error || 'link_failed', linkErrorMessage(body.error, res.status));
   }
+  // The user's own RemiliaNET session — tab-scoped, used for posting to chat.
+  if (body.session) saveRemiliaSession(walletKey, body.session);
   invalidateRemiliaLink(walletKey);
   return body.link;
 }
@@ -289,6 +293,7 @@ export async function unlinkRemiliaAccount(walletKey: string): Promise<void> {
     const body = (await res.json().catch(() => ({}))) as { error?: string };
     throw new RemiliaLinkError(body.error || 'unlink_failed', 'Could not unlink — try again.');
   }
+  clearRemiliaSession(walletKey);
   invalidateRemiliaLink(walletKey);
 }
 
