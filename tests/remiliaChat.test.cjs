@@ -110,6 +110,10 @@ test('classifyPostFailure maps the documented errors', () => {
 
 test('toRemichatMessage flattens the API shape to the mirror shape', () => {
   assert.deepStrictEqual(toRemichatMessage(msg), { id: '58575', handle: 'rj', display_name: 'RJ', avatar_url: 'https://x/y', text: 'gm', created_at: 1 });
+  assert.strictEqual(
+    toRemichatMessage({ ...msg, author: { ...msg.author, avatar_url: '/imgproxy/a/b.png@webp' } }).avatar_url,
+    'https://www.remilia.net/imgproxy/a/b.png@webp',
+  );
   assert.strictEqual(toRemichatMessage({}), null);
 });
 

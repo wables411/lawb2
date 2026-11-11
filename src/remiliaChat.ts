@@ -5,7 +5,7 @@
  * token only. The API is CORS-open for bearer requests, so this goes straight
  * from the browser to remilia.net: no lawb function, no lawb database.
  */
-import { REMILIA_API_BASE } from './config/remiliaNet';
+import { REMILIA_API_BASE, REMILIA_ORIGIN } from './config/remiliaNet';
 import { clearRemiliaSession, getRemiliaAccessToken } from './remiliaSession';
 
 export const REMILIA_CHAT_WRITE_SCOPE = 'remilia:chat.write';
@@ -73,6 +73,13 @@ export function describePostError(code: RemichatPostCode): { message: string; re
   }
 }
 
+/** Default avatars come absolute; NFT avatars come as /imgproxy/… (same rule as the mirror). */
+function absoluteAvatar(u: unknown): string | null {
+  if (typeof u !== 'string' || !u) return null;
+  if (/^https?:\/\//i.test(u)) return u;
+  return `${REMILIA_ORIGIN}${u.startsWith('/') ? '' : '/'}${u}`;
+}
+
 /** API message shape → the mirror's flat shape, so a fresh post renders like any other row. */
 export function toRemichatMessage(raw: any): RemichatMessage | null {
   if (!raw || (typeof raw.id !== 'string' && typeof raw.id !== 'number')) return null;
@@ -81,7 +88,7 @@ export function toRemichatMessage(raw: any): RemichatMessage | null {
     id: String(raw.id),
     handle: typeof author.handle === 'string' ? author.handle : '',
     display_name: typeof author.display_name === 'string' ? author.display_name : '',
-    avatar_url: typeof author.avatar_url === 'string' ? author.avatar_url : null,
+    avatar_url: absoluteAvatar(author.avatar_url ?? author.pfp_url),
     text: typeof raw.text === 'string' ? raw.text : '',
     created_at: typeof raw.created_at === 'number' ? raw.created_at : Date.now(),
   };
