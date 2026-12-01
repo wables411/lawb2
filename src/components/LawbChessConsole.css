@@ -35,12 +35,15 @@
 }
 
 .lc-device {
-  /* moss landscape device: 172:100, sized by the viewport height, floating on the background */
+  /* landscape screens: moss's 172:100 device, but allowed down to 1.3:1 so 4:3 / 16:10
+     screens get the full height instead of letterbox bands; grows with big monitors.
+     Portrait screens and short landscape phones get their own geometry below. */
+  --lc-avail-h: calc(100dvh - 36px - 20px);
   position: relative;
   flex: 0 0 auto;
   min-height: 0;
-  aspect-ratio: 172 / 100;
-  width: min(96vw, calc((100dvh - 36px - 20px) * 1.72), 1240px);
+  width: min(96vw, calc(var(--lc-avail-h) * 1.72), 1680px);
+  height: min(var(--lc-avail-h), calc(min(96vw, calc(var(--lc-avail-h) * 1.72), 1680px) / 1.3));
   margin: auto;
   padding: 12px 14px 8px;
   box-sizing: border-box;
@@ -373,12 +376,12 @@
 }
 .chess-page-simple .lc-page .lc-lcd .chess-game .chessboard-container {
   /* beside the 250px HUD column: as tall as the screen allows */
-  width: min(calc(100cqh - 70px), calc(100cqw - 330px), 560px) !important;
-  height: min(calc(100cqh - 70px), calc(100cqw - 330px), 560px) !important;
-  max-width: min(calc(100cqh - 70px), calc(100cqw - 330px), 560px) !important;
-  max-height: min(calc(100cqh - 70px), calc(100cqw - 330px), 560px) !important;
-  min-width: 240px !important;
-  min-height: 240px !important;
+  width: min(calc(100cqh - 70px), calc(100cqw - 330px), 820px) !important;
+  height: min(calc(100cqh - 70px), calc(100cqw - 330px), 820px) !important;
+  max-width: min(calc(100cqh - 70px), calc(100cqw - 330px), 820px) !important;
+  max-height: min(calc(100cqh - 70px), calc(100cqw - 330px), 820px) !important;
+  min-width: 160px !important;
+  min-height: 160px !important;
   border: 3px solid var(--lcd-dark);
   box-sizing: content-box;
   /* WebKit (iPhone Safari): a ChessGame.css rule makes this container display:grid with one
@@ -532,35 +535,97 @@
   max-height: none !important;
 }
 
-/* ---- phones ---- */
-@media (max-width: 768px) {
-  /* phones: the device takes the height the taskbar leaves (a 66:100 device would give the
-     board a 360px screen); still centered on the background, still no page scroll */
+/* ---- big monitors: the device grows to 1680px, so the chrome and the HUD beside the board
+   grow with it instead of staying laptop-sized next to an 800px board ---- */
+@media (min-width: 1600px) and (min-height: 950px) {
+  .lc-bezel-label { font-size: 19px; padding-bottom: 8px; }
+  .lc-led { width: 10px; height: 10px; }
+  .lc-status { font-size: 20px; padding: 6px 16px 7px; }
+  .lc-deck { gap: 26px; padding-top: 16px; }
+  .lc-pill { height: 38px; min-width: 128px; border-radius: 19px; font-size: 20px; }
+  .lc-pill-label { font-size: 15px; max-width: 170px; }
+  .lc-brand { font-size: 16px; padding-top: 8px; }
+}
+@container (orientation: landscape) and (min-width: 1300px) and (min-height: 700px) {
+  .chess-page-simple .lc-page .lc-lcd .chess-game.game-active .game-info-compact { zoom: 1.4; }
+  .chess-page-simple .lc-page .lc-lcd .chess-game .chessboard-container {
+    width: min(calc(100cqh - 70px), calc(100cqw - 440px), 820px) !important;
+    height: min(calc(100cqh - 70px), calc(100cqw - 440px), 820px) !important;
+    max-width: min(calc(100cqh - 70px), calc(100cqw - 440px), 820px) !important;
+    max-height: min(calc(100cqh - 70px), calc(100cqw - 440px), 820px) !important;
+  }
+}
+
+/* ---- portrait screens (phones, tablets upright, tall desktop windows) ----
+   Chosen by the screen's SHAPE, not its width: an upright iPad or an 800x1200 window got the
+   landscape device letterboxed in the middle (board 136-226px on a 1200px-tall screen). */
+@media (orientation: portrait) {
   .lc-device {
-    aspect-ratio: auto;
-    width: 94vw;
+    width: min(96vw, 1100px);
     height: calc(100dvh - 50px - env(safe-area-inset-bottom, 0px) - 2vh);
     margin: auto;
-    padding: 8px 8px 6px;
-    border-radius: 16px;
   }
-  .lc-bezel { padding: 5px 8px 8px; border-radius: 9px; }
-  .lc-bezel-label { font-size: 13px; letter-spacing: 0.16em; }
-  .lc-lcd { padding: 10px 10px 14px; font-size: 18px; }
-  .lc-status { font-size: 14px; padding: 3px 10px 4px; }
-  .lc-deck { gap: 12px; padding: 9px 4px 0; }
-  .lc-pill { height: 30px; min-width: 84px; font-size: 14px; }
-  .lc-brand { padding-top: 4px; font-size: 11px; }
+}
+@media (orientation: portrait) and (max-width: 768px) {
+  .lc-device { width: 96vw; padding: 7px 7px 5px; border-radius: 16px; }
+}
+
+/* ---- portrait SCREEN (the LCD itself, whatever the window): HUD above the board ---- */
+@container (orientation: portrait) {
   .chess-page-simple .lc-page .lc-lcd .chess-game .chessboard-container {
     box-sizing: border-box !important;
-    width: min(calc(100cqw - 24px), calc(100cqh - 130px)) !important;
-    height: min(calc(100cqw - 24px), calc(100cqh - 130px)) !important;
-    max-width: min(calc(100cqw - 24px), calc(100cqh - 130px)) !important;
-    max-height: min(calc(100cqw - 24px), calc(100cqh - 130px)) !important;
+    width: min(calc(100cqw - 20px), calc(100cqh - 120px), 820px) !important;
+    height: min(calc(100cqw - 20px), calc(100cqh - 120px), 820px) !important;
+    max-width: min(calc(100cqw - 20px), calc(100cqh - 120px), 820px) !important;
+    max-height: min(calc(100cqw - 20px), calc(100cqh - 120px), 820px) !important;
   }
   .chess-page-simple .lc-page .lc-lcd .chess-game .chess-main-area { padding: 0 !important; }
-  /* portrait screen: HUD above the board again */
   .chess-page-simple .lc-page .lc-lcd .chess-game.game-active .center-area { flex-direction: column !important; align-items: stretch !important; gap: 6px !important; }
   .chess-page-simple .lc-page .lc-lcd .chess-game.game-active .game-info-compact { order: 0; flex: 0 0 auto !important; width: 100% !important; max-width: none !important; }
   .chess-page-simple .lc-page .lc-lcd .chess-game.game-active .chess-main-area { order: 1; width: 100% !important; }
+}
+
+/* ---- narrow screens: smaller chrome, ONE row of keys (a wrapped deck cost the LCD 80px) ---- */
+@media (max-width: 768px) {
+  .lc-bezel { padding: 5px 7px 7px; border-radius: 9px; }
+  .lc-bezel-label { font-size: 13px; letter-spacing: 0.16em; padding-bottom: 4px; }
+  .lc-lcd { padding: 8px 8px 10px; font-size: 18px; }
+  .lc-status { font-size: 14px; padding: 3px 10px 4px; }
+  .lc-deck { gap: 6px; padding: 8px 0 0; flex-wrap: nowrap; }
+  .lc-key { flex: 1 1 0; min-width: 0; max-width: 120px; gap: 3px; }
+  .lc-pill { width: 100%; min-width: 0; height: 34px; padding: 0 4px; font-size: 14px; letter-spacing: 0.03em; white-space: nowrap; }
+  .lc-pill-label { font-size: 10px; letter-spacing: 0.08em; max-width: 100%; }
+  .lc-brand { padding-top: 3px; font-size: 10px; }
+}
+
+/* ---- short landscape (phones on their side, squat browser windows) ----
+   The stacked chrome (label + status + deck + brand) left the LCD 80-130px tall, so every
+   view zoomed to its 0.5 floor and clipped. Here the device fills the window, the keys
+   stand in a column on the right, and the decorative strips go. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .lc-device {
+    --lc-avail-h: calc(100dvh - 36px - 8px);
+    width: min(calc(100vw - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)), 1100px);
+    height: var(--lc-avail-h);
+    flex-direction: row;
+    gap: 8px;
+    padding: 6px;
+    border-radius: 14px;
+  }
+  .lc-bezel { padding: 5px 6px 6px; border-radius: 9px; }
+  .lc-bezel-label, .lc-status, .lc-brand { display: none; }
+  .lc-lcd { padding: 6px 8px 8px; }
+  .lc-deck {
+    flex: 0 0 auto;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    justify-content: center;
+    align-items: stretch;
+    gap: 7px;
+    padding: 0 2px;
+    width: 104px;
+  }
+  .lc-key { flex: 0 0 auto; max-width: none; gap: 2px; }
+  .lc-pill { width: 100%; min-width: 0; height: 32px; padding: 0 4px; font-size: 14px; letter-spacing: 0.04em; }
+  .lc-pill-label { font-size: 10px; letter-spacing: 0.08em; max-width: 100%; }
 }

@@ -2338,3 +2338,30 @@
 .ra-road .ra-intro-sub { color: rgba(236, 246, 255, 0.9); }
 .ra-road .ra-menu-kbd-hint { color: rgba(226, 244, 248, 0.85); }
 .ra-road .ra-link-quiet { color: rgba(255, 255, 255, 0.8); }
+
+/* ── Short landscape (phones on their side, squat windows): one screen, no stacking ──
+   The tablet/phone rules stack the instruments row (gauges / actions / diver card) into one
+   tall column, which made the menu 2.4x a landscape phone's height. Short landscape screens
+   keep the three columns side by side; ReefArcadeMenu's fit pass scales the rest. The
+   swimmer picker moves to the right edge so the swimmers stay visible on the left. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .rw-instruments { grid-template-columns: minmax(120px, 0.8fr) 1.6fr minmax(150px, 1fr); }
+  .rw-gauges { border-right: 1.5px solid var(--rw-line); border-bottom: none; flex-direction: column; flex-wrap: nowrap; }
+  .rw-gauges > * { flex: 0 0 auto; }
+  .rw-idpane { border-left: 1.5px solid var(--rw-line); border-top: none; }
+  .rw-center { gap: 6px; padding: 9px 10px; }
+  .rw-btn { padding: 7px 10px; }
+
+  .ra-select-layer { align-items: center; justify-content: flex-end; padding: 8px calc(10px + env(safe-area-inset-right, 0px)) 8px 8px; }
+  .ra-select-panel { max-width: min(48vw, 420px); max-height: calc(100dvh - 16px); overflow-y: auto; padding: 12px 14px; }
+  .ra-select-title { margin-bottom: 6px; font-size: 0.9rem; }
+  .ra-select-hint { display: none; }
+  .ra-select-panel .ra-stat-block { margin-bottom: 8px !important; font-size: 11px !important; line-height: 1.35 !important; }
+  .ra-select-chips { gap: 6px; }
+  .ra-select-panel .ra-btn, .ra-select-panel .ra-chip { min-height: 38px; padding-top: 6px; padding-bottom: 6px; }
+}
+
+/* Touch screens have no keyboard: the "Keyboard: 1 start · 2 swimmer…" line only cost height. */
+@media (pointer: coarse) and (hover: none) {
+  .rw-menu > .ra-menu-kbd-hint { display: none; }
+}

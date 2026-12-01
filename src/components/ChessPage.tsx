@@ -146,28 +146,33 @@ const ChessPageConnected: React.FC = () => {
     if (!lcd || !fit) return;
     // a short interval, not requestAnimationFrame: rAF is paused in hidden tabs/panes and a
     // view can change while hidden; two layout reads every 200ms cost nothing
+    // The 2026-10 version adjusted the zoom a step per tick with a dead band; zooming out let
+    // text wrap less, the view got shorter, the zoom relaxed, and iPhone Safari flickered
+    // between two scales. Now each change is solved in ONE synchronous pass (no paint in
+    // between, shrink-only, so it cannot oscillate), and the pass only re-runs when the
+    // screen size or the view's own height changes.
+    let lastSig = '';
     const tick = () => {
       const cs = getComputedStyle(lcd);
       const avail = lcd.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 2;
-      // Lock the layout width to the screen's unzoomed width. With width:100%, zooming out
-      // widened the layout in CSS px, text wrapped less, the view got shorter, the zoom
-      // relaxed, the text wrapped more again: iPhone Safari flickered between two scales
-      // forever (reproduced in Playwright WebKit, 2026-10-07). A fixed layout width makes
-      // the view scale uniformly, so the measurement converges in every engine.
       const innerW = lcd.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
       const w = `${Math.round(innerW)}px`;
-      if (fit.style.width !== w) { fit.style.width = w; fit.style.alignSelf = 'center'; }
-      // Dead band: Chromium snaps zoomed font sizes to whole px, so a view's height jumps a
-      // few px across a tiny zoom change and a plain "fit exactly" rule flip-flops around
-      // the limit. Shrink when overflowing; relax only when there is clear room; else hold.
-      const applied = parseFloat(fit.style.zoom || '1') || 1;
-      const visual = fit.getBoundingClientRect().height;
-      let z = applied;
-      if (visual > avail + 1) z = applied * (avail / visual);
-      else if (applied < 1 && visual < avail * 0.95) z = Math.min(1, applied * (avail / visual));
-      z = Math.max(0.5, z);
-      const next = z >= 0.995 ? '' : z.toFixed(3);
-      if (next !== (fit.style.zoom || '')) fit.style.zoom = next;
+      fit.style.alignSelf = 'center';
+      const sig = () => `${Math.round(innerW)}|${Math.round(avail)}|${fit.offsetHeight}|${fit.style.width}|${fit.style.zoom}`;
+      if (sig() === lastSig) return;
+      fit.style.zoom = '';
+      fit.style.width = w;
+      let z = 1;
+      for (let i = 0; i < 6; i++) {
+        const visual = fit.getBoundingClientRect().height;
+        if (visual <= avail + 1 || z <= 0.5) break;
+        z = Math.max(0.5, z * (avail / visual) * 0.995);
+        fit.style.zoom = z.toFixed(3);
+        // while zoomed, lay out at screen width / zoom so the shrunk view still spans the
+        // whole screen (a fixed unzoomed width left it in a half-width column)
+        fit.style.width = `${Math.round(innerW / z)}px`;
+      }
+      lastSig = sig();
     };
     tick();
     const id = window.setInterval(tick, 200);

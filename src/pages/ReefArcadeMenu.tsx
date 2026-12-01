@@ -129,6 +129,72 @@ export default function ReefArcadeMenu() {
   const [modal, setModal] = useState<ModalKind>(null);
   const [gameScreen, setGameScreen] = useState<ArcadeGameScreen>('menu');
   const [selectedCharacterId, setSelectedCharacterId] = useState<ArcadeCharacterId>('clawb');
+
+  // Screen fit for the dive device: on short screens (phones, landscape, squat windows) the
+  // stacked device was 1.1-2.4x the screen height and scrolled. Scale it to fit in one
+  // synchronous pass (no paint in between, shrink-only: cannot flicker). If fitting ALL of it
+  // would make text too small, fit the primary part (screen + the five actions + diver card)
+  // and let the satchel/tides drawers scroll below. Re-runs only when sizes change.
+  const rwMenuRef = useRef<HTMLDivElement>(null);
+  const menuVisible = phase === 'menu' && gameScreen === 'menu';
+  useEffect(() => {
+    if (!menuVisible) return;
+    let last = '';
+    const tick = () => {
+      const menu = rwMenuRef.current;
+      const dev = menu?.querySelector<HTMLElement>('.rw-device');
+      const host = menu?.parentElement;
+      if (!menu || !dev || !host) return;
+      const hs = getComputedStyle(host);
+      const ms = getComputedStyle(menu);
+      const availH = Math.min(
+        host.clientHeight - parseFloat(hs.paddingTop) - parseFloat(hs.paddingBottom),
+        window.innerHeight,
+      ) - parseFloat(ms.paddingTop) - parseFloat(ms.paddingBottom) - 4;
+      const availW = menu.clientWidth - parseFloat(ms.paddingLeft) - parseFloat(ms.paddingRight);
+      // menu.scrollHeight, not the device's own height: the phone device has min-height:100%,
+      // so its height hides content that arrives later (tides, satchel) and the pass never re-ran
+      const sig = () => `${Math.round(availW)}|${Math.round(availH)}|${menu.scrollHeight}|${dev.style.zoom}`;
+      if (sig() === last) return;
+      dev.style.zoom = '';
+      dev.style.width = '';
+      dev.style.maxWidth = '';
+      dev.style.minHeight = '';
+      // phones make the device full-bleed (min-height:100%), which pushed the footer below
+      // the fold even when everything fits; it then fills the height the footer leaves
+      const fillsScreen = parseFloat(getComputedStyle(dev).minHeight) > 0;
+      dev.style.minHeight = '0px';
+      let extra = 0;
+      for (const el of Array.from(menu.children) as HTMLElement[]) {
+        if (el === dev) continue;
+        const s = getComputedStyle(el);
+        extra += el.getBoundingClientRect().height + parseFloat(s.marginTop) + parseFloat(s.marginBottom);
+      }
+      const devBox = dev.getBoundingClientRect();
+      const fullWidth = devBox.width >= availW - 2;
+      let z = 1;
+      if (devBox.height + extra > availH) {
+        z = availH / (devBox.height + extra);
+        if (z < 0.66) {
+          const inst = dev.querySelector<HTMLElement>('.rw-instruments');
+          const primary = inst ? inst.getBoundingClientRect().bottom - devBox.top + 14 : devBox.height;
+          z = Math.max(0.6, Math.min(1, availH / primary));
+        }
+      }
+      if (z < 0.995) {
+        dev.style.zoom = z.toFixed(3);
+        // full-bleed phone device: lay out at width / zoom so the scaled device still spans
+        if (fullWidth) { dev.style.width = `${Math.round(availW / z)}px`; dev.style.maxWidth = 'none'; }
+      } else {
+        dev.style.minHeight = fillsScreen ? `${Math.floor(availH - extra)}px` : '';
+      }
+      last = sig();
+    };
+    tick();
+    const id = window.setInterval(tick, 250);
+    return () => window.clearInterval(id);
+  }, [menuVisible]);
+
   const [runHud, setRunHud] = useState<ReefRunHudPayload | null>(null);
   const [runStatsHud, setRunStatsHud] = useState<ArcadeRunHudState | null>(null);
   const [lastRunEndReason, setLastRunEndReason] = useState<RunEndReason | null>(null);
@@ -979,7 +1045,7 @@ export default function ReefArcadeMenu() {
         )}
 
         {phase === 'menu' && gameScreen === 'menu' && (
-          <div className="ra-menu rw-menu">
+          <div className="ra-menu rw-menu" ref={rwMenuRef}>
             <div className="rw-device">
               <span className="rw-screw rw-screw-tl" aria-hidden /><span className="rw-screw rw-screw-tr" aria-hidden />
               <span className="rw-screw rw-screw-bl" aria-hidden /><span className="rw-screw rw-screw-br" aria-hidden />
