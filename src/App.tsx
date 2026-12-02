@@ -703,11 +703,6 @@ function App() {
               Clawb is an AI lobster. He lives in a 3D reef world, posts on X and Farcaster, makes memes,
               and plays music.
             </p>
-            <p style={{ marginBottom: '10px', fontSize: isMobile ? '14px' : '13px', lineHeight: '1.5' }}>
-              Viewers can launch their own memecoins with him on Robinhood Chain — type <strong>!deploy</strong> with
-              a ticker and a picture and Clawb mints it, or start a <strong>!party</strong> so a group launches one
-              together. Every token&apos;s trading fee is split between its creators and retake — Clawb keeps nothing.
-            </p>
             <p style={{ marginBottom: '14px', fontSize: isMobile ? '14px' : '13px', lineHeight: '1.5', fontWeight: 'bold' }}>
               there is no meme i lawb you.
             </p>
