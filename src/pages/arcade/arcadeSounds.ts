@@ -220,38 +220,42 @@ function installUnlock(): void {
   if (unlockInstalled || typeof window === 'undefined') return;
   unlockInstalled = true;
 
+  // iPhone: Web Audio follows the ringer switch by default, so a phone on silent plays nothing
+  // while the game says "sound on". The 'playback' session type (Safari 16.4+) makes the game's
+  // own sound toggle the only switch. No-op everywhere else.
+  try {
+    const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+    if (session) session.type = 'playback';
+  } catch {
+    /* ignore */
+  }
+
+  let blipped = false;
   const unlock = (): void => {
     const c = getCtx();
-    if (!c) return teardown();
+    if (!c || c.state === 'running' || c.state === 'closed') return;
     // Silent blip inside the gesture — required by iOS; resume() alone is not enough there.
-    try {
-      const b = c.createBuffer(1, 1, 22050);
-      const s = c.createBufferSource();
-      s.buffer = b;
-      s.connect(c.destination);
-      s.start(0);
-    } catch {
-      /* ignore */
+    if (!blipped) {
+      try {
+        const b = c.createBuffer(1, 1, 22050);
+        const s = c.createBufferSource();
+        s.buffer = b;
+        s.connect(c.destination);
+        s.start(0);
+        blipped = true;
+      } catch {
+        /* ignore */
+      }
     }
-    if (c.state === 'suspended') {
-      void c.resume().then(
-        () => {
-          if (c.state === 'running') teardown();
-        },
-        () => {},
-      );
-    } else if (c.state === 'running') {
-      teardown();
-    }
+    // Not just 'suspended': iOS parks the context in 'interrupted' after a call, a lock screen
+    // or a trip to the wallet app, and only a resume() from a gesture brings it back.
+    void c.resume().catch(() => {});
   };
 
-  const teardown = (): void => {
-    for (const ev of ['pointerdown', 'touchend', 'mousedown', 'keydown'] as const) {
-      window.removeEventListener(ev, unlock, true);
-    }
-  };
-
-  for (const ev of ['pointerdown', 'touchend', 'mousedown', 'keydown'] as const) {
+  // The listeners stay for the life of the page (they return at once while audio is running):
+  // phones re-suspend the context whenever the tab is left, and it needs a fresh gesture each
+  // time. Removing them after the first unlock left the game silent from then on.
+  for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const) {
     // Capture phase so it fires even when the game stops propagation on its own controls.
     window.addEventListener(ev, unlock, true);
   }
@@ -275,7 +279,7 @@ export const reefSfx = {
   resume(): void {
     installUnlock();
     const c = getCtx();
-    if (c && c.state === 'suspended') void c.resume().catch(() => {});
+    if (c && c.state !== 'running' && c.state !== 'closed') void c.resume().catch(() => {});
   },
 
   setMuted(m: boolean): void {

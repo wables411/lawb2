@@ -388,7 +388,9 @@
 
 /* ---- container: no width caps from the old .ra-menu media queries ---- */
 .ra-menu.rt-menu { max-width: none; width: 100%; padding: 10px 30px 10px 10px; max-height: 100dvh; overflow-y: auto; overscroll-behavior: contain; }
-.rt-gameover-layer { position: fixed; inset: 0; z-index: 6; display: flex; padding: 10px 30px 10px 10px; overflow-y: auto; }
+/* pointer-events: .ra-inner (the parent) is pointer-events:none so gaps fall through to the
+   canvas, and that inherits — without `auto` here every game-over button is dead. */
+.rt-gameover-layer { position: fixed; inset: 0; z-index: 6; display: flex; padding: 10px 30px 10px 10px; overflow-y: auto; pointer-events: auto; }
 /* margin:auto centres but, unlike align-items:center, never pushes the top out of scroll reach */
 .rt-gameover-layer > .rt-device { margin: auto; }
 
