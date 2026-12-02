@@ -1,0 +1,445 @@
+/* Reef Run dive tablet — clear Y2K plastic housing around a Lawb Chess-style LCD.
+   Screen values are the chess handheld's (LawbChessConsole.css / onchainUi.tsx, measured from
+   mossmossmoss.quest); housing + plungers are the owner-approved mock of 2026-12-01. */
+
+.rt-device {
+  --lcd: #c6d19c;
+  --lcd-mid: #587f3e;
+  --lcd-dark: #1b3320;
+  --lcd-well: #b9c58f;
+  --lcd-acc: #7b2a4d;
+  --rt-font: 'Jersey 10', 'Courier New', Courier, monospace;
+  /* the satchel / tides markup inside reuses the rw-* parts; point their tokens at the LCD */
+  --rw-lcd: var(--lcd);
+  --rw-lcd-deep: var(--lcd-well);
+  --rw-lcd-head: var(--lcd-well);
+  --rw-line: var(--lcd-dark);
+  --rw-navy: var(--lcd-dark);
+  --rw-ink: var(--lcd-dark);
+  --rw-ink-dim: var(--lcd-mid);
+  position: relative;
+  box-sizing: border-box;
+  width: min(1060px, 100%);
+  margin: 0 auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  border-radius: 34px;
+  font-family: var(--rt-font);
+  font-synthesis: none;
+  font-weight: 400;
+  color: var(--lcd-dark);
+  text-align: left;
+  background:
+    linear-gradient(125deg, rgba(255, 255, 255, 0.55) 0, rgba(255, 255, 255, 0.12) 18%, rgba(255, 255, 255, 0) 32%),
+    radial-gradient(120% 140% at 50% 50%, rgba(150, 225, 250, 0.16) 55%, rgba(60, 160, 205, 0.5) 100%);
+  -webkit-backdrop-filter: blur(0.6px) saturate(1.5) brightness(1.15);
+  backdrop-filter: blur(0.6px) saturate(1.5) brightness(1.15);
+  box-shadow:
+    inset 0 0 0 2px rgba(230, 250, 255, 0.85),
+    inset 0 0 0 5px rgba(120, 190, 215, 0.35),
+    inset 0 -8px 18px rgba(40, 110, 140, 0.35),
+    inset 0 8px 14px rgba(255, 255, 255, 0.35),
+    0 18px 40px rgba(0, 0, 0, 0.45);
+}
+.rt-device *, .rt-device *::before, .rt-device *::after { box-sizing: border-box; }
+.rt-device b, .rt-device strong, .rt-device h1, .rt-device h2, .rt-device h3, .rt-device h4 { font-weight: 400; }
+.rt-device button { font-family: var(--rt-font); font-weight: 400; border-radius: 0; }
+.rt-device .rt-plunger { border-radius: 50%; }
+/* keyboard hint is for keyboards: touch screens drop the status line when it holds only that */
+@media (hover: none) and (pointer: coarse) {
+  .rt-status:has(> .rt-kbd:only-child) { display: none; }
+}
+/* the guts seen through the shell: board traces, pads, screw bosses */
+.rt-device::before {
+  content: '';
+  position: absolute;
+  inset: 14px;
+  border-radius: 22px;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 40px 40px, rgba(230, 245, 250, 0.55) 0 9px, transparent 10px),
+    radial-gradient(circle at calc(100% - 40px) 40px, rgba(230, 245, 250, 0.55) 0 9px, transparent 10px),
+    radial-gradient(circle at 40px calc(100% - 40px), rgba(230, 245, 250, 0.55) 0 9px, transparent 10px),
+    radial-gradient(circle at calc(100% - 40px) calc(100% - 40px), rgba(230, 245, 250, 0.55) 0 9px, transparent 10px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='140'%3E%3Cg fill='none' stroke='%23cfe9c0' stroke-opacity='.55' stroke-width='2'%3E%3Cpath d='M0 30h60l20 20h70l20-20h50M0 90h40l15 15h90l25-25h50M110 0v20M180 140v-30'/%3E%3C/g%3E%3Cg fill='%23e9f3d0' fill-opacity='.55'%3E%3Ccircle cx='60' cy='30' r='4'/%3E%3Ccircle cx='150' cy='50' r='4'/%3E%3Ccircle cx='55' cy='105' r='4'/%3E%3Crect x='120' y='96' width='26' height='14' rx='2'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 220px 140px,
+    rgba(60, 140, 110, 0.22);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.35);
+}
+.rt-device > * { position: relative; }
+
+.rt-bolt {
+  position: absolute;
+  z-index: 2;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #eef2f3, #8d989c 70%);
+  box-shadow: 0 0 0 2px rgba(40, 70, 80, 0.45);
+}
+.rt-bolt::after { content: ''; position: absolute; left: 3px; right: 3px; top: 6px; height: 2px; background: #5b676b; }
+.rt-device > .rt-bolt { position: absolute; }
+.rt-bolt-tl { top: 24px; left: 24px; } .rt-bolt-tr { top: 24px; right: 24px; }
+.rt-bolt-bl { bottom: 24px; left: 24px; } .rt-bolt-br { bottom: 24px; right: 24px; }
+.rt-device > .rt-lug {
+  position: absolute;
+  top: 50%;
+  right: -26px;
+  width: 30px;
+  height: 64px;
+  margin-top: -32px;
+  border-radius: 0 16px 16px 0;
+  border: 7px solid rgba(190, 235, 250, 0.55);
+  border-left: 0;
+  box-shadow: inset -2px 0 0 rgba(255, 255, 255, 0.7), 2px 2px 0 rgba(60, 130, 160, 0.45);
+}
+
+.rt-bezel {
+  margin: 12px 14px 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 7px 12px 12px;
+  background: #0f1211;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1.5px #2a2f2e, 0 3px 8px rgba(0, 0, 0, 0.5);
+}
+.rt-bezel-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px 6px;
+  font-size: 15px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #9aa3a6;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.rt-bezel-label span { display: inline-flex; align-items: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rt-led { width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; background: #59ff7a; box-shadow: 0 0 6px #59ff7a; flex: none; }
+
+.rt-screen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: var(--lcd);
+  border: 2px solid #050706;
+  box-shadow: inset 0 0 0 2px #2f3a2a, inset 0 0 28px rgba(0, 0, 0, 0.35), 0 0 0 3px rgba(190, 230, 240, 0.18);
+}
+.rt-screen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.08) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.05) 0 1px, transparent 1px 3px);
+}
+.rt-lcd {
+  position: relative;
+  z-index: 1;
+  padding: 14px 18px;
+  font-size: 19px;
+  line-height: 1.05;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rt-status {
+  position: relative;
+  z-index: 1;
+  border-top: 2px solid var(--lcd-dark);
+  padding: 4px 14px 5px;
+  font-size: 16px;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+}
+
+/* ---- sealed push-button plungers: steel collar + seal ring, domed clear cap ---- */
+.rt-deck { display: flex; justify-content: center; align-items: flex-start; gap: 52px; padding: 22px 6px 2px; }
+.rt-key { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.rt-plunger {
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  line-height: 1;
+  color: #0f3a4a;
+  -webkit-tap-highlight-color: transparent;
+  background: radial-gradient(circle at 38% 30%, rgba(255, 255, 255, 0.95) 0 10%, rgba(205, 240, 252, 0.85) 30%, rgba(95, 175, 205, 0.85) 78%, rgba(40, 110, 140, 0.9) 100%);
+  box-shadow: 0 0 0 3px rgba(15, 40, 50, 0.55), 0 0 0 6px #b9c3c7, 0 0 0 7px #5d686c, inset 0 -4px 6px rgba(20, 80, 105, 0.45), 0 5px 0 6px rgba(10, 30, 40, 0.35);
+}
+.rt-plunger:active { transform: translateY(2px); }
+.rt-plunger.on {
+  transform: translateY(2px);
+  color: #4a0f33;
+  background: radial-gradient(circle at 38% 30%, rgba(255, 255, 255, 0.95) 0 10%, rgba(255, 215, 238, 0.9) 30%, rgba(232, 110, 178, 0.9) 78%, rgba(150, 35, 95, 0.9) 100%);
+  box-shadow: 0 0 0 3px rgba(15, 40, 50, 0.55), 0 0 0 6px #b9c3c7, 0 0 0 7px #5d686c, inset 0 -3px 5px rgba(120, 20, 75, 0.45), 0 3px 0 6px rgba(10, 30, 40, 0.35), 0 0 18px 6px rgba(255, 120, 190, 0.45);
+}
+.rt-key-name, .rt-key-sub, .rt-brand {
+  color: #f2fbff;
+  text-shadow: 0 1px 2px rgba(0, 30, 45, 0.9);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.rt-key-name { margin-top: 6px; font-size: 14px; letter-spacing: 0.16em; }
+.rt-key-sub { margin-top: -4px; font-size: 11px; letter-spacing: 0.14em; max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+.rt-brand { text-align: center; padding: 6px 0 4px; font-size: 13px; letter-spacing: 0.2em; }
+
+/* ---- LCD parts ---- */
+.rt-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  border-bottom: 2px solid var(--lcd-dark);
+  padding-bottom: 6px;
+}
+.rt-hdr h2 { margin: 0; font-size: 28px; letter-spacing: 0.1em; text-transform: uppercase; line-height: 1; color: var(--lcd-dark); }
+.rt-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+.rt-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 8px;
+  border: 2px solid var(--lcd-dark);
+  font-size: 16px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.rt-pill::before { content: ''; width: 6px; height: 6px; background: var(--lcd-dark); }
+.rt-pill-acc { color: var(--lcd-acc); border-color: var(--lcd-acc); }
+.rt-pill-acc::before { background: var(--lcd-acc); }
+.rt-note { margin: 0; font-size: 17px; letter-spacing: 0.04em; color: var(--lcd-mid); line-height: 1.25; }
+
+.rt-mod { border: 2px solid var(--lcd-dark); min-width: 0; }
+.rt-mod-t {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--lcd-dark);
+  color: var(--lcd);
+  padding: 3px 10px;
+  font-size: 18px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.rt-mod-t span { overflow: hidden; text-overflow: ellipsis; }
+.rt-mod-b { padding: 10px 12px; }
+
+.rt-cols { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; align-items: start; }
+.rt-stack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+/* menu rows: moss .menu-item — the primary row is inverted, Treasure takes the one accent */
+.rt-mi {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 10px;
+  border: 2px solid transparent;
+  background: transparent;
+  color: var(--lcd-dark);
+  font-size: 20px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: left;
+  cursor: pointer;
+}
+.rt-mi + .rt-mi { margin-top: 4px; }
+.rt-mi:hover:not(:disabled) { border-color: var(--lcd-dark); }
+.rt-mi:disabled { opacity: 0.5; cursor: default; }
+.rt-mi .rt-k { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border: 2px solid currentColor; font-size: 15px; }
+.rt-mi { white-space: nowrap; }
+.rt-mi small { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 15px; color: var(--lcd-mid); letter-spacing: 0.06em; text-align: right; }
+.rt-mi.on { background: var(--lcd-dark); color: var(--lcd); }
+.rt-mi.on small { color: var(--lcd-well); }
+.rt-mi.acc { border-color: var(--lcd-acc); color: var(--lcd-acc); }
+.rt-mi.acc small { color: var(--lcd-acc); }
+
+.rt-id { display: flex; gap: 12px; align-items: center; }
+.rt-id img { width: 64px; height: 64px; border: 2px solid var(--lcd-dark); object-fit: cover; flex: none; }
+.rt-id dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 17px; min-width: 0; }
+.rt-id dt { color: var(--lcd-mid); letter-spacing: 0.1em; text-transform: uppercase; font-size: 15px; }
+.rt-id dd { margin: 0; letter-spacing: 0.04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* satchel + tides inside their modules: LCD ink instead of the old mint instrument */
+.rt-device .rw-satchel { padding: 0; gap: 6px; background: none; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); }
+.rt-device .rw-satchel-note { margin: 0; font-size: 17px; letter-spacing: 0.04em; color: var(--lcd-mid); }
+.rt-device .rw-slot { background: transparent; border: 2px solid var(--lcd-dark); border-radius: 0; color: var(--lcd-dark); font-family: var(--rt-font); box-shadow: none; }
+.rt-device .rw-slot span { font-size: 15px; font-weight: 400; color: inherit; }
+.rt-device .rw-slot-btn:hover, .rt-device .rw-slot-btn:focus-visible { transform: none; border-color: var(--lcd-dark); background: var(--lcd-well); }
+.rt-device .rw-slot-focus, .rt-device .rw-slot-focus:hover { background: var(--lcd-dark); color: var(--lcd); }
+.rt-device .rw-slot-locked { opacity: 0.55; border-style: dashed; }
+.rt-device .rw-slot-locked span { color: var(--lcd-mid); }
+.rt-device .rw-sprite { filter: none; }
+.rt-device .rw-log-sub { padding: 10px 0 6px; font-size: 15px; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; color: var(--lcd-dark); }
+.rt-device .rw-junklog { padding-top: 0; }
+.rt-device .rw-drawer-hint { font-size: 13px; color: inherit; opacity: 0.75; letter-spacing: 0.06em; text-transform: none; }
+.rt-device .rw-log-sub .rw-drawer-hint { color: var(--lcd-mid); opacity: 1; }
+.rt-device .rw-zh { color: var(--lcd-mid); }
+.rt-device .rw-lognote { margin: 8px 0 0; padding: 8px 0 0; background: none; border: 0; border-top: 2px solid var(--lcd-dark); border-radius: 0; }
+.rt-device .rw-lognote-text b { font-size: 17px; font-weight: 400; color: var(--lcd-dark); }
+.rt-device .rw-lognote-text i, .rt-device .rw-lognote-text span { font-size: 15px; font-weight: 400; color: var(--lcd-mid); }
+.rt-device .ra-tides { border: 2px solid var(--lcd-dark); background: transparent; }
+
+/* ---- game over: the score card's own parts laid out as LCD modules ---- */
+.rt-go { display: grid; grid-template-columns: 1fr 1.25fr; gap: 12px 14px; align-items: start; }
+.rt-go .sc-card { display: contents; }
+.rt-go .sc-head { display: none; }
+.rt-go .sc-id {
+  grid-column: 1;
+  grid-row: 1;
+  position: relative;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 0;
+  padding: 34px 12px 10px;
+  border: 2px solid var(--lcd-dark);
+  background: none;
+}
+.rt-go .sc-id::before {
+  content: var(--rt-diver-title, 'Diver');
+  font-family: var(--rt-font);
+  line-height: 1.1;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  background: var(--lcd-dark);
+  color: var(--lcd);
+  padding: 3px 10px;
+  font-size: 18px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.rt-go .sc-portrait, .rt-go .sc-portrait img { width: 64px; height: 64px; border-radius: 0; box-shadow: none; }
+.rt-go .sc-portrait img { border: 2px solid var(--lcd-dark); object-fit: cover; }
+.rt-go .sc-fields { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; align-items: baseline; }
+.rt-go .sc-field { display: contents; }
+.rt-go .sc-field label { color: var(--lcd-mid); font-size: 15px; letter-spacing: 0.1em; text-transform: uppercase; font-family: var(--rt-font); }
+.rt-go .sc-field span { font-size: 17px; letter-spacing: 0.04em; color: var(--lcd-dark); font-family: var(--rt-font); }
+.rt-go .sc-time span { font-size: 22px; }
+.rt-go .sc-verified { grid-column: 1 / -1; font-size: 16px; color: var(--lcd-acc); letter-spacing: 0.06em; }
+.rt-go .sc-swim-sprite { position: absolute; right: 8px; bottom: 6px; }
+.rt-go .sc-haul { grid-column: 2; grid-row: 1 / span 4; margin: 0; padding: 0; border: 2px solid var(--lcd-dark); background: none; }
+.rt-go .sc-haul-head {
+  margin: 0;
+  background: var(--lcd-dark);
+  color: var(--lcd);
+  padding: 3px 10px;
+  font-size: 18px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-family: var(--rt-font);
+  border: 0;
+}
+.rt-go .sc-row { margin: 0 12px; padding: 3px 0; gap: 10px; border-bottom: 1px solid rgba(27, 51, 32, 0.25); }
+.rt-go .sc-row:last-child { border-bottom: 0; margin-bottom: 6px; }
+.rt-go .sc-row-name { font-size: 17px; letter-spacing: 0.04em; color: var(--lcd-dark); font-family: var(--rt-font); }
+.rt-go .sc-row-name i { display: inline; margin-left: 8px; font-style: normal; font-size: 14px; color: var(--lcd-mid); }
+.rt-go .sc-row b { font-size: 17px; color: var(--lcd-dark); font-family: var(--rt-font); }
+.rt-go .sc-none { margin: 10px 12px; font-size: 17px; color: var(--lcd-mid); }
+.rt-go .sc-foot { grid-column: 1; grid-row: 3; padding: 0; display: block; text-align: left; }
+.rt-go .sc-foot small { display: none; }
+.rt-go .sc-foot .sc-save {
+  min-height: 0;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--lcd-mid);
+  font-family: var(--rt-font);
+  font-size: 19px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-decoration: underline;
+  text-underline-offset: 0.12em;
+  cursor: pointer;
+}
+.rt-go-actions { grid-column: 1; grid-row: 2; display: flex; flex-wrap: wrap; gap: 10px; }
+.rt-go-notes { grid-column: 1; grid-row: 4; display: flex; flex-direction: column; gap: 6px; }
+.rt-btn {
+  padding: 6px 14px;
+  border: 2px solid var(--lcd-dark);
+  background: var(--lcd);
+  color: var(--lcd-dark);
+  font-size: 19px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.rt-btn.p { background: var(--lcd-dark); color: var(--lcd); }
+.rt-btn:disabled { opacity: 0.5; cursor: default; }
+.rt-link { padding: 0; border: 0; background: none; color: var(--lcd-dark); font-size: inherit; text-decoration: underline; cursor: pointer; }
+.rt-warn { color: var(--lcd-acc); }
+
+/* ---- container: no width caps from the old .ra-menu media queries ---- */
+.ra-menu.rt-menu { max-width: none; width: 100%; padding: 10px 30px 10px 10px; max-height: 100dvh; overflow-y: auto; overscroll-behavior: contain; }
+.rt-gameover-layer { position: fixed; inset: 0; z-index: 6; display: flex; padding: 10px 30px 10px 10px; overflow-y: auto; }
+/* margin:auto centres but, unlike align-items:center, never pushes the top out of scroll reach */
+.rt-gameover-layer > .rt-device { margin: auto; }
+
+/* ---- narrow screens: one column, smaller housing chrome, no lug ---- */
+@media (max-width: 760px) {
+  .rt-device { padding: 10px; border-radius: 26px; }
+  .rt-device::before { inset: 10px; border-radius: 18px; }
+  .rt-device > .rt-lug { display: none; }
+  .rt-bolt-tl, .rt-bolt-tr { top: 16px; } .rt-bolt-bl, .rt-bolt-br { bottom: 16px; }
+  .rt-bolt-tl, .rt-bolt-bl { left: 16px; } .rt-bolt-tr, .rt-bolt-br { right: 16px; }
+  .rt-bezel { margin: 14px 4px 0; padding: 5px 7px 7px; }
+  .rt-bezel-label { font-size: 13px; letter-spacing: 0.14em; padding-bottom: 4px; }
+  .rt-lcd { padding: 10px; gap: 10px; }
+  .rt-hdr h2 { font-size: 24px; }
+  .rt-mi { font-size: 18px; padding: 5px 6px; gap: 8px; }
+  .rt-mi small { font-size: 13px; }
+  .rt-mod-t > span + span { display: none; }
+  .rt-cols, .rt-go { grid-template-columns: 1fr; }
+  .rt-go .sc-id, .rt-go .sc-haul, .rt-go-actions, .rt-go .sc-foot, .rt-go-notes { grid-column: 1; grid-row: auto; }
+  .rt-go .sc-id { order: 1; } .rt-go-actions { order: 2; } .rt-go-notes { order: 3; }
+  .rt-go .sc-foot { order: 4; } .rt-go .sc-haul { order: 5; }
+  .rt-go-actions .rt-btn { flex: 1 1 auto; }
+  .rt-go .sc-fields { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); }
+  .rt-go .sc-field label { font-size: 13px; letter-spacing: 0.06em; }
+  .rt-go .sc-field span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rt-go .sc-swim-sprite { display: none; }
+  .rt-deck { gap: 0; justify-content: space-around; padding-top: 18px; }
+  .rt-key { flex: 1 1 0; }
+  .rt-plunger { width: 42px; height: 42px; font-size: 20px; }
+  .rt-key-name { font-size: 13px; letter-spacing: 0.1em; }
+  .rt-key-sub { font-size: 10px; letter-spacing: 0.08em; max-width: 82px; }
+  .ra-menu.rt-menu, .rt-gameover-layer { padding: 8px; }
+}
+/* short landscape: the two columns stay side by side; ReefArcadeMenu's fit pass scales */
+@media (orientation: landscape) and (max-height: 540px) {
+  .rt-cols { grid-template-columns: 1.25fr 1fr; }
+  .rt-go { grid-template-columns: 1fr 1.25fr; }
+  .rt-go .sc-id, .rt-go-actions, .rt-go .sc-foot, .rt-go-notes { grid-column: 1; order: 0; }
+  .rt-go .sc-haul { grid-column: 2; grid-row: 1 / span 4; order: 0; }
+  /* the plunger deck moves to a column beside the screen so it stays on a short screen */
+  .rt-device { flex-direction: row; align-items: stretch; padding: 10px; border-radius: 26px; }
+  .rt-device::before { inset: 10px; border-radius: 18px; }
+  .rt-device > .rt-lug { display: none; }
+  .rt-bezel { flex: 1 1 0; min-width: 0; margin: 14px 0 14px 14px; padding: 5px 7px 7px; }
+  .rt-bezel-label { font-size: 13px; padding-bottom: 4px; }
+  .rt-lcd { padding: 10px; gap: 10px; }
+  .rt-deck { flex: none; width: 92px; flex-direction: column; justify-content: center; align-items: center; gap: 10px; padding: 8px 4px; }
+  .rt-plunger { width: 40px; height: 40px; font-size: 19px; }
+  .rt-key { gap: 4px; }
+  .rt-key-name { font-size: 12px; letter-spacing: 0.1em; margin-top: 4px; }
+  .rt-key-sub { display: none; }
+  .rt-brand { display: none; }
+  .ra-menu.rt-menu, .rt-gameover-layer { padding: 6px; }
+}

@@ -35,6 +35,7 @@ import {
 } from './arcade/reefLang';
 import { TRASH_VARIANTS } from './arcade/arcadeTrashVariants';
 import { ReefScoreCard } from './arcade/ReefScoreCard';
+import { ReefTablet, RtModule, type TabletKey } from './arcade/ReefTablet';
 import { ipfsToHttp } from '../utils/ipfs';
 import type { ArcadePlayInputHandle } from './ArcadeThreeBackground';
 import './reefArcadeMenu.css';
@@ -136,13 +137,13 @@ export default function ReefArcadeMenu() {
   // would make text too small, fit the primary part (screen + the five actions + diver card)
   // and let the satchel/tides drawers scroll below. Re-runs only when sizes change.
   const rwMenuRef = useRef<HTMLDivElement>(null);
-  const menuVisible = phase === 'menu' && gameScreen === 'menu';
+  const tabletScreen = phase === 'menu' && (gameScreen === 'menu' || gameScreen === 'gameover') ? gameScreen : '';
   useEffect(() => {
-    if (!menuVisible) return;
+    if (!tabletScreen) return;
     let last = '';
     const tick = () => {
       const menu = rwMenuRef.current;
-      const dev = menu?.querySelector<HTMLElement>('.rw-device');
+      const dev = menu?.querySelector<HTMLElement>('.rt-device');
       const host = menu?.parentElement;
       if (!menu || !dev || !host) return;
       const hs = getComputedStyle(host);
@@ -176,7 +177,7 @@ export default function ReefArcadeMenu() {
       if (devBox.height + extra > availH) {
         z = availH / (devBox.height + extra);
         if (z < 0.66) {
-          const inst = dev.querySelector<HTMLElement>('.rw-instruments');
+          const inst = dev.querySelector<HTMLElement>('.rt-primary');
           const primary = inst ? inst.getBoundingClientRect().bottom - devBox.top + 14 : devBox.height;
           z = Math.max(0.6, Math.min(1, availH / primary));
         }
@@ -193,7 +194,7 @@ export default function ReefArcadeMenu() {
     tick();
     const id = window.setInterval(tick, 250);
     return () => window.clearInterval(id);
-  }, [menuVisible]);
+  }, [tabletScreen]);
 
   const [runHud, setRunHud] = useState<ReefRunHudPayload | null>(null);
   const [runStatsHud, setRunStatsHud] = useState<ArcadeRunHudState | null>(null);
@@ -285,16 +286,6 @@ export default function ReefArcadeMenu() {
   /** Bumped when a run's stats finish saving, so the satchel refetches even if the
    *  player reached the menu before the Firebase write landed. */
   const [statsVersion, setStatsVersion] = useState(0);
-  const [surfaceTime, setSurfaceTime] = useState(() =>
-    new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }),
-  );
-  useEffect(() => {
-    const id = setInterval(
-      () => setSurfaceTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })),
-      30_000,
-    );
-    return () => clearInterval(id);
-  }, []);
   useEffect(() => {
     let stale = false;
     // Refetch on every return to the menu (gameScreen dep), not just on connect —
@@ -956,6 +947,34 @@ export default function ReefArcadeMenu() {
     return () => window.removeEventListener('keydown', onShortcutKey);
   }, [phase, modal, gameScreen, beginRun, cycleCharacter, goMainMenu, navigate, sceneReady, showBrief, diveFromBrief, toggleSfx]);
 
+  /** The dive tablet's plunger deck (menu + game over). */
+  const tabletKeys: TabletKey[] = [
+    {
+      glyph: '◈',
+      name: connection.connected ? t.wallet : lang === 'en' ? 'Connect' : '连接',
+      sub: connection.connected
+        ? connection.ens ?? (connection.address ? shortenAddress(connection.address) : '')
+        : t.notConnected,
+      onPress: () => { uiClick(); setModal('wallet'); },
+      aria: connection.connected ? 'Wallet connected' : 'Connect wallet',
+    },
+    { glyph: '♪', name: t.sound, sub: sfxMuted ? t.soundOff : t.soundOn, on: !sfxMuted, onPress: toggleSfx },
+    {
+      glyph: '文',
+      name: lang === 'en' ? '中文' : 'EN',
+      sub: lang === 'en' ? 'language' : '语言',
+      onPress: toggleLang,
+      aria: 'Switch language',
+    },
+    {
+      glyph: '⏏',
+      name: lang === 'en' ? 'Exit' : '退出',
+      sub: 'lawb.xyz',
+      onPress: () => { uiClick(); navigate('/'); },
+      aria: 'Exit to lawb.xyz desktop',
+    },
+  ];
+
   return (
     <div className={`ra-root${ENABLE_DIVE_CONSOLE ? ' ra-dc' : ''}${REEF_SCENE_V2 ? ' ra-road' : ''}`} role="application" aria-label="Reef Run arcade menu">
       <Suspense fallback={null}>
@@ -1045,195 +1064,120 @@ export default function ReefArcadeMenu() {
         )}
 
         {phase === 'menu' && gameScreen === 'menu' && (
-          <div className="ra-menu rw-menu" ref={rwMenuRef}>
-            <div className="rw-device">
-              <span className="rw-screw rw-screw-tl" aria-hidden /><span className="rw-screw rw-screw-tr" aria-hidden />
-              <span className="rw-screw rw-screw-bl" aria-hidden /><span className="rw-screw rw-screw-br" aria-hidden />
-
-              <div className="rw-brand-row">
-                <div className="rw-wordmark">REEF<span>RUN</span></div>
-                <div className="rw-model-no">LAWB INSTRUMENTS<br />RR-2K5 · 200m</div>
+          <div className="ra-menu rt-menu" ref={rwMenuRef}>
+            <ReefTablet
+              screenLabel={lang === 'en' ? `${t.mainMenu} · 主菜单` : t.mainMenu}
+              status={<span className="rt-kbd">{t.kbdHint}</span>}
+              keys={tabletKeys}
+            >
+              <div className="rt-hdr">
+                <h2>▶ Reef Run</h2>
+                <div className="rt-pills">
+                  <span className="rt-pill">
+                    {t.deviceBestDive}{' '}
+                    {verifiedBest
+                      ? `${verifiedBest.best_survival_sec.toFixed(1)}s ✓`
+                      : reefStats
+                        ? `${Math.floor(reefStats.longest_run_seconds)}s`
+                        : '—'}
+                  </span>
+                  {jackpot.enabled && (
+                    <>
+                      <span className="rt-pill">
+                        {t.deviceSurvivalBar}{' '}
+                        {jackpot.board
+                          ? jackpot.board.highScoreMs > 0
+                            ? `${(jackpot.board.highScoreMs / 1000).toFixed(1)}s`
+                            : t.deviceBarOpen
+                          : '…'}
+                      </span>
+                      <span className="rt-pill rt-pill-acc">
+                        {t.devicePot}{' '}
+                        {jackpot.board
+                          ? `${formatTokenAmount(jackpot.board.pot)} ${entryTokenLabel(jackpot.chainId)}`
+                          : '…'}
+                      </span>
+                    </>
+                  )}
+                </div>
               </div>
 
-              <div className="rw-screen">
-                <div className="rw-comps">
+              <div className="rt-cols">
+                <RtModule title={lang === 'en' ? 'Menu · 菜单' : '菜单'} className="rt-primary">
+                  <button type="button" className="rt-mi on" onClick={beginRun} disabled={!sceneReady}>
+                    <span className="rt-k">1</span>{t.startRun}<small>{t.startMeta}</small>
+                  </button>
                   <button
                     type="button"
-                    className={`rw-comp${connection.connected ? ' rw-comp-on' : ''}`}
-                    onClick={() => { uiClick(); setModal('wallet'); }}
-                    aria-label={connection.connected ? 'Wallet connected' : 'Connect wallet'}
+                    className="rt-mi"
+                    onClick={() => { if (sceneReady) setGameScreen('select'); }}
+                    disabled={!sceneReady}
                   >
-                    <span className="rw-comp-ico" aria-hidden>◈</span>
-                    <span>
-                      <b>{t.wallet}</b>
-                      <span>
-                        {connection.connected
-                          ? connection.ens ?? (connection.address ? shortenAddress(connection.address) : 'Connected')
-                          : t.notConnected}
-                      </span>
-                    </span>
+                    <span className="rt-k">2</span>{t.swimmer}
+                    <small>{CHARACTERS.find((c) => c.id === selectedCharacterId)?.name ?? 'CLAWB'}</small>
+                  </button>
+                  <button type="button" className="rt-mi" onClick={() => { uiClick(); setModal('wallet'); }}>
+                    <span className="rt-k">3</span>{t.wallet}
+                    <small>{connection.connected ? t.walletManage : t.walletConnect}</small>
+                  </button>
+                  <button type="button" className="rt-mi" onClick={() => { uiClick(); setModal('difficulty'); }}>
+                    <span className="rt-k">4</span>{t.depth}<small>{t.depthMeta}</small>
+                  </button>
+                  <button type="button" className="rt-mi" onClick={() => { uiClick(); setModal('howto'); }}>
+                    <span className="rt-k">5</span>{t.howTo}<small>{t.howToMeta}</small>
                   </button>
                   {jackpot.enabled && (
                     <button
                       type="button"
-                      className="rw-comp"
+                      className="rt-mi acc"
                       onClick={() => { uiClick(); setModal('jackpot'); }}
-                    >
-                      <span className="rw-comp-ico" aria-hidden>⚓</span>
-                      <span>
-                        <b>{t.jpTreasureName}</b>
-                        <span>
-                          {jackpot.board
-                            ? `${formatTokenAmount(jackpot.board.pot)} ${entryTokenLabel(jackpot.chainId)}`
-                            : '…'}
-                        </span>
-                      </span>
-                    </button>
-                  )}
-                  <button type="button" className="rw-comp" onClick={toggleSfx}>
-                    <span className="rw-comp-ico" aria-hidden>{sfxMuted ? '🔇' : '🔊'}</span>
-                    <span><b>{t.sound}</b><span>{sfxMuted ? t.soundOff : t.soundOn} · M</span></span>
-                  </button>
-                  <button type="button" className="rw-comp" onClick={toggleLang} aria-label="Switch language">
-                    <span className="rw-comp-ico" aria-hidden>文</span>
-                    <span><b>{lang === 'en' ? '中文' : 'EN'}</b></span>
-                  </button>
-                  <button
-                    type="button"
-                    className="rw-comp"
-                    onClick={() => { uiClick(); navigate('/'); }}
-                    aria-label="Exit to lawb.xyz desktop"
-                  >
-                    <span className="rw-comp-ico" aria-hidden>⏏</span>
-                    <span><b>EXIT</b><span>lawb.xyz</span></span>
-                  </button>
-                  <div className="rw-clock">
-                    {surfaceTime}
-                    <small>{t.deviceSurfaceTime}</small>
-                  </div>
-                </div>
-
-                <div className="rw-instruments">
-                  <div className="rw-gauges">
-                    <div className="rw-gauge">
-                      <div className="rw-gauge-lab">{t.deviceBestDive}</div>
-                      <div className="rw-seg">
-                        {verifiedBest
-                          ? <>{verifiedBest.best_survival_sec.toFixed(1)}<small>s ✓</small></>
-                          : reefStats
-                            ? <>{Math.floor(reefStats.longest_run_seconds)}<small>s</small></>
-                            : <>—</>}
-                      </div>
-                    </div>
-                    {jackpot.enabled && (
-                      <>
-                        <div className="rw-gauge">
-                          <div className="rw-gauge-lab">{t.deviceSurvivalBar}</div>
-                          <div className="rw-seg">
-                            {jackpot.board
-                              ? jackpot.board.highScoreMs > 0
-                                ? <>{(jackpot.board.highScoreMs / 1000).toFixed(1)}<small>s</small></>
-                                : <>{t.deviceBarOpen}</>
-                              : <>…</>}
-                          </div>
-                        </div>
-                        <div className="rw-gauge">
-                          <div className="rw-gauge-lab">{t.devicePot}</div>
-                          <div className="rw-seg">
-                            {jackpot.board
-                              ? <>{formatTokenAmount(jackpot.board.pot)}<small> {entryTokenLabel(jackpot.chainId)}</small></>
-                              : <>…</>}
-                          </div>
-                        </div>
-                      </>
-                    )}
-                  </div>
-
-                  <div className="rw-center">
-                    <button type="button" className="rw-btn rw-btn-go" onClick={beginRun} disabled={!sceneReady}>
-                      <span className="rw-key">1</span>{t.startRun}<small>{t.startMeta}</small>
-                    </button>
-                    <button
-                      type="button"
-                      className="rw-btn"
-                      onClick={() => { if (sceneReady) setGameScreen('select'); }}
                       disabled={!sceneReady}
                     >
-                      <span className="rw-key">2</span>{t.swimmer}
-                      <small>{CHARACTERS.find((c) => c.id === selectedCharacterId)?.name ?? 'CLAWB'}</small>
+                      <span className="rt-k" aria-hidden>⚓</span>{t.jpTreasureName}
+                      <small>
+                        {jackpot.board
+                          ? `${formatTokenAmount(jackpot.board.entryAmount)} ${entryTokenLabel(jackpot.chainId)} · ${t.jpTileMeta}`
+                          : t.jpTilePaid}
+                      </small>
                     </button>
-                    <button type="button" className="rw-btn" onClick={() => { uiClick(); setModal('wallet'); }}>
-                      <span className="rw-key">3</span>{t.wallet}
-                      <small>{connection.connected ? t.walletManage : t.walletConnect}</small>
-                    </button>
-                    <button type="button" className="rw-btn" onClick={() => { uiClick(); setModal('difficulty'); }}>
-                      <span className="rw-key">4</span>{t.depth}<small>{t.depthMeta}</small>
-                    </button>
-                    <button type="button" className="rw-btn" onClick={() => { uiClick(); setModal('howto'); }}>
-                      <span className="rw-key">5</span>{t.howTo}<small>{t.howToMeta}</small>
-                    </button>
-                    {jackpot.enabled && (
-                      <button
-                        type="button"
-                        className="rw-btn rw-btn-pink"
-                        onClick={() => { uiClick(); setModal('jackpot'); }}
-                        disabled={!sceneReady}
-                      >
-                        <span className="rw-key" aria-hidden>⚓</span>{t.jpTreasureName}
-                        <small>
-                          {jackpot.board
-                            ? `${formatTokenAmount(jackpot.board.entryAmount)} ${entryTokenLabel(jackpot.chainId)} · ${t.jpTileMeta}`
-                            : t.jpTilePaid}
-                        </small>
-                      </button>
-                    )}
-                  </div>
+                  )}
+                </RtModule>
 
-                  <div className="rw-idpane">
-                    <h4>{t.deviceDiver} <span className="rw-zh">· 潜水士証</span></h4>
-                    <div className="rw-idcard">
-                      <div className="rw-idcard-t">LAWB 珊瑚礁 潜水士</div>
-                      <div className="rw-idcard-main">
-                        <img
-                          className="rw-pfp"
-                          src={pfpUrl ?? '/images/sticker4.png'}
-                          alt=""
-                          onError={(e) => {
-                            // Sitewide default pfp convention (PlayerProfile/ChessChat).
-                            e.currentTarget.src = '/images/sticker4.png';
-                          }}
-                        />
-                        <div className="rw-idf">
-                          <div className="rw-idf-v">
-                            {connection.connected
-                              ? connection.ens ?? (connection.address ? shortenAddress(connection.address) : '')
-                              : t.notConnected}
-                          </div>
-                          <div>
-                            {t.deviceLongestDive}:{' '}
-                            {reefStats ? `${Math.floor(reefStats.longest_run_seconds)}s` : '—'}
-                          </div>
-                          <div>
-                            {t.deviceRuns}:{' '}
-                            {reefStats
-                              ? Object.values(reefStats.character_runs || {}).reduce((a, b) => a + b, 0)
-                              : '—'}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="rw-idcard-foot">
-                        <span>Lawb Inc. 2023</span>
-                        <span className="rw-stamp">PROOF OF LAWB</span>
-                      </div>
+                <div className="rt-stack">
+                  <RtModule title={lang === 'en' ? `${t.deviceDiver} · 潜水士証` : t.deviceDiver}>
+                    <div className="rt-id">
+                      <img
+                        src={pfpUrl ?? '/images/sticker4.png'}
+                        alt=""
+                        onError={(e) => {
+                          // Sitewide default pfp convention (PlayerProfile/ChessChat).
+                          e.currentTarget.src = '/images/sticker4.png';
+                        }}
+                      />
+                      <dl>
+                        <dt>{t.deviceDiver}</dt>
+                        <dd>
+                          {connection.connected
+                            ? connection.ens ?? (connection.address ? shortenAddress(connection.address) : '')
+                            : t.notConnected}
+                        </dd>
+                        <dt>{t.deviceLongestDive}</dt>
+                        <dd>{reefStats ? `${Math.floor(reefStats.longest_run_seconds)}s` : '—'}</dd>
+                        <dt>{t.deviceRuns}</dt>
+                        <dd>
+                          {reefStats
+                            ? Object.values(reefStats.character_runs || {}).reduce((a, b) => a + b, 0)
+                            : '—'}
+                        </dd>
+                      </dl>
                     </div>
-                  </div>
-                </div>
+                  </RtModule>
 
-                <div className="rw-drawer">
-                  <div className="rw-drawer-head">
-                    {t.deviceSatchel} <span className="rw-zh">· 潜水背包</span>
-                    <span className="rw-drawer-hint">{t.deviceSatchelHint}</span>
-                  </div>
+                  <RtModule
+                    title={lang === 'en' ? `${t.deviceSatchel} · 潜水背包` : t.deviceSatchel}
+                    right={<span className="rw-drawer-hint">{t.deviceSatchelHint}</span>}
+                    className="rt-satchel"
+                  >
                   {(() => {
                     /** DEV-only (`?satcheldemo`): fake stats so the dive log is inspectable
                      *  without a wallet/Firebase. The flag is compiled out of prod builds. */
@@ -1327,31 +1271,12 @@ export default function ReefArcadeMenu() {
                       </>
                     );
                   })()}
+                  </RtModule>
                 </div>
-
-                {ENABLE_DIVE_CONSOLE && <TidesRail lang={lang} />}
               </div>
-            </div>
 
-            <p className="ra-menu-kbd-hint">{t.kbdHint}</p>
-
-            <div className="ra-footer-row">
-              <button type="button" className="ra-link-quiet" onClick={() => navigate('/')}>
-                {t.exitDesktop}
-              </button>
-              <button type="button" className="ra-link-quiet" onClick={toggleLang}>
-                {lang === 'en' ? '中文' : 'EN'}
-              </button>
-              <a
-                className="ra-link-quiet"
-                href="https://retake.tv/clawb"
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{ textDecoration: 'underline', textUnderlineOffset: '4px' }}
-              >
-                CLAWB TV
-              </a>
-            </div>
+              {ENABLE_DIVE_CONSOLE && <TidesRail lang={lang} />}
+            </ReefTablet>
           </div>
         )}
 
@@ -1560,87 +1485,99 @@ export default function ReefArcadeMenu() {
         )}
 
         {phase === 'menu' && gameScreen === 'gameover' && (
-          <div className="ra-gameover-layer">
-            <div className="ra-gameover-panel ra-report-panel">
-              <h2 className="ra-gameover-title">{t.gameOver}</h2>
-              <p className="ra-gameover-sub">
-                {lastRunEndReason ? runEndSummary(lastRunEndReason, t) : t.swimAgain}
-              </p>
-              {runHud && (
-                <ReefScoreCard
-                  t={t}
-                  lang={lang}
-                  data={{
-                    characterId: selectedCharacterId,
-                    characterLabel:
-                      CHARACTERS.find((c) => c.id === selectedCharacterId)?.name ??
-                      selectedCharacterId.toUpperCase(),
-                    survivalSec: runHud.survivalSec,
-                    roman: runHud.roman,
-                    hud: runStatsHud,
-                    pfp: pfpUrl,
-                    treasure: Boolean(jackpot.enabled && jackpotVerdict),
-                    verifiedMs: jackpotVerdict?.survivalMs,
-                    diver: connection.connected
-                      ? connection.ens ??
-                        (connection.address ? shortenAddress(connection.address) : null)
-                      : null,
-                  }}
-                />
-              )}
-              {lastRunLbNote && (
-                <p className="ra-gameover-lb-note" style={{ margin: '12px 0 0', fontSize: 13, lineHeight: 1.45 }}>
-                  {lastRunLbNote}
-                  {pendingSave && (
-                    <button
-                      type="button"
-                      className="ra-link-quiet"
-                      style={{ marginLeft: 10 }}
-                      onClick={() => { uiClick(); void saveRunStats(pendingSave); }}
-                    >
-                      {t.saveHaul}
+          <div className="rt-gameover-layer" ref={rwMenuRef}>
+            <ReefTablet
+              screenLabel={lang === 'en' ? `${t.gameOver} · 游戏结束` : t.gameOver}
+              status={
+                lastRunLbNote ? (
+                  <>
+                    {lastRunLbNote}
+                    {pendingSave && (
+                      <>
+                        {' '}
+                        <button type="button" className="rt-link" onClick={() => { uiClick(); void saveRunStats(pendingSave); }}>
+                          {t.saveHaul}
+                        </button>
+                      </>
+                    )}
+                  </>
+                ) : undefined
+              }
+              keys={tabletKeys}
+            >
+              <div className="rt-hdr">
+                <h2>▶ {t.gameOver}</h2>
+                {runHud && (
+                  <div className="rt-pills">
+                    <span className="rt-pill">{runHud.survivalSec.toFixed(1)}s</span>
+                    <span className="rt-pill">{t.depth} {runHud.roman}</span>
+                  </div>
+                )}
+              </div>
+              <p className="rt-note">{lastRunEndReason ? runEndSummary(lastRunEndReason, t) : t.swimAgain}</p>
+              <div
+                className="rt-go"
+                style={{ '--rt-diver-title': JSON.stringify(lang === 'en' ? `${t.deviceDiver} · 潜水士証` : t.deviceDiver) } as React.CSSProperties}
+              >
+                {runHud && (
+                  <ReefScoreCard
+                    t={t}
+                    lang={lang}
+                    data={{
+                      characterId: selectedCharacterId,
+                      characterLabel:
+                        CHARACTERS.find((c) => c.id === selectedCharacterId)?.name ??
+                        selectedCharacterId.toUpperCase(),
+                      survivalSec: runHud.survivalSec,
+                      roman: runHud.roman,
+                      hud: runStatsHud,
+                      pfp: pfpUrl,
+                      treasure: Boolean(jackpot.enabled && jackpotVerdict),
+                      verifiedMs: jackpotVerdict?.survivalMs,
+                      diver: connection.connected
+                        ? connection.ens ??
+                          (connection.address ? shortenAddress(connection.address) : null)
+                        : null,
+                    }}
+                  />
+                )}
+                <div className="rt-go-actions rt-primary">
+                  {jackpot.enabled && jackpotVerdict && !jackpotExpired && (
+                    <button type="button" className="rt-btn p" onClick={submitJackpotScore} disabled={Boolean(jackpotBusy)}>
+                      {jackpotBusy ?? t.goSubmitTreasure}
                     </button>
                   )}
-                </p>
-              )}
-              {jackpot.enabled && jackpotVerdict && (
-                <p style={{ margin: '12px 0 0', fontSize: 13, lineHeight: 1.45 }}>
-                  {t.goVerified} <strong>{formatSurvivalMs(jackpotVerdict.survivalMs)}</strong>
-                  {jackpot.board && jackpot.board.highScoreMs > 0 && (
-                    <> · {t.goVerifiedBar} {formatSurvivalMs(jackpot.board.highScoreMs)}</>
-                  )}
-                </p>
-              )}
-              {jackpot.enabled && jackpotNote && !jackpotVerdict && (
-                <p style={{ margin: '12px 0 0', fontSize: 13, lineHeight: 1.45 }}>{jackpotNote}</p>
-              )}
-              {jackpot.enabled && jackpotVerdict && jackpotSecLeft !== null && !jackpotExpired && (
-                <p style={{ margin: '10px 0 0', fontSize: 13, fontWeight: 700, color: jackpotSecLeft < 60 ? '#ff5566' : undefined }} aria-live="polite">
-                  {tSlots(t.goSubmitWithin, { time: fmtSecLeft(jackpotSecLeft) })}
-                </p>
-              )}
-              {jackpot.enabled && jackpotVerdict && jackpotExpired && (
-                <p style={{ margin: '10px 0 0', fontSize: 13, color: '#ff5566' }}>
-                  {t.goExpired}
-                </p>
-              )}
-              <div className="ra-gameover-actions">
-                {jackpot.enabled && jackpotVerdict && !jackpotExpired && (
-                  <button type="button" className="ra-btn" onClick={submitJackpotScore} disabled={Boolean(jackpotBusy)}>
-                    {jackpotBusy ?? t.goSubmitTreasure}
+                  <button type="button" className={`rt-btn${jackpot.enabled && jackpotVerdict && !jackpotExpired ? '' : ' p'}`} onClick={beginRun}>
+                    {t.retry}
                   </button>
+                  <button type="button" className="rt-btn" onClick={() => { uiClick(); setGameScreen('select'); }}>
+                    {t.selectTitle}
+                  </button>
+                  <button type="button" className="rt-btn" onClick={() => { uiClick(); setGameScreen('menu'); }}>
+                    {t.mainMenu}
+                  </button>
+                </div>
+                {jackpot.enabled && (jackpotVerdict || jackpotNote) && (
+                  <div className="rt-go-notes">
+                    {jackpotVerdict && (
+                      <p className="rt-note">
+                        {t.goVerified} {formatSurvivalMs(jackpotVerdict.survivalMs)}
+                        {jackpot.board && jackpot.board.highScoreMs > 0 && (
+                          <> · {t.goVerifiedBar} {formatSurvivalMs(jackpot.board.highScoreMs)}</>
+                        )}
+                      </p>
+                    )}
+                    {jackpotNote && !jackpotVerdict && <p className="rt-note">{jackpotNote}</p>}
+                    {jackpotVerdict && jackpotSecLeft !== null && !jackpotExpired && (
+                      <p className={`rt-note${jackpotSecLeft < 60 ? ' rt-warn' : ''}`} aria-live="polite">
+                        {tSlots(t.goSubmitWithin, { time: fmtSecLeft(jackpotSecLeft) })}
+                      </p>
+                    )}
+                    {jackpotVerdict && jackpotExpired && <p className="rt-note rt-warn">{t.goExpired}</p>}
+                  </div>
                 )}
-                <button type="button" className="ra-btn" onClick={beginRun}>
-                  {t.retry}
-                </button>
-                <button type="button" className="ra-btn ra-btn-secondary" onClick={() => { uiClick(); setGameScreen('select'); }}>
-                  {t.selectTitle}
-                </button>
-                <button type="button" className="ra-btn ra-btn-secondary" onClick={() => { uiClick(); setGameScreen('menu'); }}>
-                  {t.mainMenu}
-                </button>
               </div>
-            </div>
+            </ReefTablet>
           </div>
         )}
       </div>
