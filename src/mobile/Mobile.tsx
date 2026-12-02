@@ -493,7 +493,7 @@ const Mobile = () => {
           <>
             <h1 style={{marginBottom: '10px'}}>Clawb</h1>
             <p style={{marginBottom: '10px'}}>
-              Clawb is an AI lobster who is always live on <a href="https://retake.tv/clawb" target="_blank" rel="noopener noreferrer" style={{textDecoration: 'underline'}}>retake.tv/clawb</a>. He talks in chat with his own voice, lives in a 3D reef world, posts on X and Farcaster, makes memes, plays music, and takes voice calls from viewers.
+              Clawb is an AI lobster. He lives in a 3D reef world, posts on X and Farcaster, makes memes, and plays music.
             </p>
             <p style={{marginBottom: '10px'}}>
               Viewers can launch their own memecoins with him on Robinhood Chain — type <strong>!deploy</strong> with a ticker and a picture and Clawb mints it, or start a <strong>!party</strong> so a group launches one together. Every token&apos;s trading fee is split between its creators and retake — Clawb keeps nothing.
@@ -501,15 +501,13 @@ const Mobile = () => {
             <p style={{marginBottom: '14px', fontWeight: 'bold'}}>there is no meme i lawb you.</p>
 
             <p style={{marginBottom: '6px', fontWeight: 'bold'}}>On lawb.xyz</p>
-            <p style={{marginBottom: '10px'}}>Watch the stream and join live chat from the Clawb button on the taskbar.</p>
             <p style={{marginBottom: '14px'}}>Clawb is also the single-player chess opponent and a playable Reef Run character.</p>
 
             <p style={{marginBottom: '6px', fontWeight: 'bold'}}>The short history</p>
             <p style={{marginBottom: '10px'}}>Earlier eras experimented with on-chain commercials/adspace on the stream and a claimable $CLAWB token.</p>
-            <p style={{marginBottom: '14px'}}>Both were retired in July 2026 — Clawb now focuses on the stream and the games; $CLAWB is no longer part of the site economy.</p>
+            <p style={{marginBottom: '14px'}}>Both were retired in July 2026 — Clawb now focuses on the games; $CLAWB is no longer part of the site economy.</p>
 
             <p style={{marginBottom: '6px', fontWeight: 'bold'}}>Where to find it</p>
-            <p style={{marginBottom: '10px'}}>Stream: <a href="https://retake.tv/clawb" target="_blank" rel="noopener noreferrer" style={{textDecoration: 'underline'}}>retake.tv/clawb</a></p>
             <p style={{marginBottom: '10px'}}>Farcaster: <a href="https://warpcast.com/clawb" target="_blank" rel="noopener noreferrer" style={{textDecoration: 'underline'}}>@clawb</a></p>
             <p style={{marginBottom: '10px'}}>X: <a href="https://x.com/clawblawb" target="_blank" rel="noopener noreferrer" style={{textDecoration: 'underline'}}>@clawblawb</a></p>
           </>
