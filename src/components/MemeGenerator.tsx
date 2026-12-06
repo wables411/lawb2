@@ -684,11 +684,16 @@ function MemeGenerator() {
 
   const infoH = coarse ? 32 : 26;
   const pad = coarse ? 18 : 12;
-  const side = box.w >= 640 && box.w >= box.h * 1.1;
   const panelW = clamp(Math.round(box.w * 0.44), 300, 400);
   const mainH = Math.max(0, box.h - infoH);
+  // Tall layout: the controls get the room they need, the picture gets the rest
+  // (never less than 46% of the height, never taller than the window is wide).
+  const stackH = clamp(mainH - (coarse ? 640 : 560), Math.round(mainH * 0.46), Math.max(150, box.w));
+  // Picture beside the controls or above them: whichever shows a square picture
+  // larger in this window. Decided on a square so it does not flip per picture.
+  const side = box.w >= 560 && Math.min(box.w - panelW, mainH) >= Math.min(box.w, stackH);
   const workW = side ? box.w - panelW : box.w;
-  const workH = side ? mainH : clamp(Math.round(mainH * 0.46), 150, box.w);
+  const workH = side ? mainH : stackH;
   const scale = Math.max(0.02, Math.min((workW - pad * 2 - 4) / MEME_W, (workH - pad * 2 - 4) / memeH));
   const stageW = Math.floor(MEME_W * scale);
   const stageH = Math.floor(memeH * scale);

@@ -33,6 +33,21 @@ const useStyles = createUseStyles({
     overflow: 'hidden',
     boxSizing: 'border-box',
   },
+  // fill: a tool, not a note. On phones it takes the whole screen (every pixel counts
+  // on a 320px one); on wider screens it stays a window, up to 640 wide.
+  overlayFill: {
+    '@media (max-width: 480px), (max-height: 480px)': {
+      padding: 'env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px)',
+    },
+  },
+  popupFill: {
+    maxWidth: 640,
+    '@media (max-width: 480px), (max-height: 480px)': {
+      maxWidth: 'none',
+      border: 'none',
+      borderRadius: 0,
+    },
+  },
   titleBar: {
     background: 'navy',
     color: '#fff',
@@ -66,6 +81,13 @@ const useStyles = createUseStyles({
       background: '#e0e0e0',
     },
   },
+  // After titleBar on purpose: same specificity, later rule wins.
+  titleBarFill: {
+    '@media (max-height: 480px)': {
+      padding: '3px 8px',
+      fontSize: 14,
+    },
+  },
   content: {
     padding: '16px 16px calc(env(safe-area-inset-bottom, 0px) + 24px) 16px',
     overflowY: 'auto',
@@ -92,9 +114,9 @@ const MobilePopup98: React.FC<MobilePopup98Props> = ({ isOpen, onClose, title, c
   const classes = useStyles();
   if (!isOpen) return null;
   return (
-    <div className={classes.overlay}>
-      <div className={classes.popup} style={fill ? { maxWidth: 640 } : undefined}>
-        <div className={classes.titleBar}>
+    <div className={`${classes.overlay} ${fill ? classes.overlayFill : ''}`}>
+      <div className={`${classes.popup} ${fill ? classes.popupFill : ''}`}>
+        <div className={`${classes.titleBar} ${fill ? classes.titleBarFill : ''}`}>
           <span>{title}</span>
           <button className={classes.closeButton} onClick={onClose} title="Close">✕</button>
         </div>

@@ -289,18 +289,37 @@ function App() {
   };
   const closeNFTGallery = () => setShowNFTGallery(false);
   const closeMemeGenerator = () => setShowMemeGenerator(false);
-  // Meme Generator opens as large as the screen allows, centred above the taskbar.
+  // Meme Generator fills what the screen allows (small laptops, tablets, phones on
+  // their side), centred above the taskbar, and re-fits when the browser is resized
+  // or the device is turned.
+  const [memeViewport, setMemeViewport] = useState(0);
+  useEffect(() => {
+    if (!showMemeGenerator) return;
+    let timer: number | undefined;
+    const onResize = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setMemeViewport((n) => n + 1), 150);
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [showMemeGenerator]);
   const memeWindow = useMemo(() => {
+    const TASKBAR = 50;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const width = Math.min(940, vw - 32);
-    const height = Math.max(280, Math.min(660, vh - 90));
+    const margin = vh < 600 || vw < 1000 ? 4 : 16;
+    const width = Math.min(1200, vw - margin * 2);
+    // Narrow upright screens (tablets held tall) stack picture over controls: taller window.
+    const height = Math.max(240, Math.min(vh > vw && vw < 1000 ? 1100 : 860, vh - TASKBAR - margin * 2));
     return {
       size: { width, height },
-      position: { x: Math.max(8, Math.round((vw - width) / 2)), y: Math.max(8, Math.round((vh - 50 - height) / 2)) },
+      position: { x: Math.round((vw - width) / 2), y: Math.max(margin, Math.round((vh - TASKBAR - height) / 2)) },
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showMemeGenerator]);
+  }, [showMemeGenerator, memeViewport]);
 
   const minimizeMintPopup = () => {
     setShowMintPopup(false);
@@ -877,6 +896,7 @@ function App() {
           onMinimize={minimizeMemeGenerator}
           initialSize={memeWindow.size}
           initialPosition={memeWindow.position}
+          zIndex={9999}
         >
           <MemeGenerator />
         </Popup>
