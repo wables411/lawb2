@@ -84,19 +84,26 @@ interface MobilePopup98Props {
   onClose: () => void;
   title: string;
   children: React.ReactNode;
+  /** Content fills the window edge to edge and manages its own scrolling (tools, not text). */
+  fill?: boolean;
 }
 
-const MobilePopup98: React.FC<MobilePopup98Props> = ({ isOpen, onClose, title, children }) => {
+const MobilePopup98: React.FC<MobilePopup98Props> = ({ isOpen, onClose, title, children, fill }) => {
   const classes = useStyles();
   if (!isOpen) return null;
   return (
     <div className={classes.overlay}>
-      <div className={classes.popup}>
+      <div className={classes.popup} style={fill ? { maxWidth: 640 } : undefined}>
         <div className={classes.titleBar}>
           <span>{title}</span>
           <button className={classes.closeButton} onClick={onClose} title="Close">✕</button>
         </div>
-        <div className={classes.content}>{children}</div>
+        <div
+          className={classes.content}
+          style={fill ? { padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' } : undefined}
+        >
+          {children}
+        </div>
       </div>
     </div>
   );

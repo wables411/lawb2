@@ -1,5 +1,5 @@
 import { dlog } from './utils/devLog';
-import React, { useState, useEffect, useRef, lazy, Suspense, useCallback } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense, useCallback, useMemo } from 'react';
 import Desktop from './components/Desktop';
 import LinuxNavBar from './components/LinuxNavBar';
 import { ThemeToggle } from './components/ThemeToggle';
@@ -289,6 +289,18 @@ function App() {
   };
   const closeNFTGallery = () => setShowNFTGallery(false);
   const closeMemeGenerator = () => setShowMemeGenerator(false);
+  // Meme Generator opens as large as the screen allows, centred above the taskbar.
+  const memeWindow = useMemo(() => {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const width = Math.min(940, vw - 32);
+    const height = Math.max(280, Math.min(660, vh - 90));
+    return {
+      size: { width, height },
+      position: { x: Math.max(8, Math.round((vw - width) / 2)), y: Math.max(8, Math.round((vh - 50 - height) / 2)) },
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showMemeGenerator]);
 
   const minimizeMintPopup = () => {
     setShowMintPopup(false);
@@ -856,7 +868,16 @@ function App() {
       </Suspense>
 
       <Suspense fallback={<div>Loading MemeGenerator...</div>}>
-        <Popup id="meme-generator-popup" isOpen={showMemeGenerator} onClose={closeMemeGenerator} onMinimize={minimizeMemeGenerator}>
+        <Popup
+          id="meme-generator-popup"
+          title="Meme Generator"
+          flush
+          isOpen={showMemeGenerator}
+          onClose={closeMemeGenerator}
+          onMinimize={minimizeMemeGenerator}
+          initialSize={memeWindow.size}
+          initialPosition={memeWindow.position}
+        >
           <MemeGenerator />
         </Popup>
       </Suspense>

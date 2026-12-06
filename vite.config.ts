@@ -34,7 +34,15 @@ function devSpriteSaver(): Plugin {
 export default defineConfig({
   plugins: [react(), devSpriteSaver()],
   server: {
-    port: Number(process.env.PORT) || 3000
+    port: Number(process.env.PORT) || 3000,
+    // Netlify functions do not run under `vite dev`. The read-only NFT ones are
+    // forwarded to the live site so the galleries and meme generator work locally.
+    proxy: Object.fromEntries(
+      ['alchemy-nft', 'magiceden-nft', 'image-proxy'].map((fn) => [
+        `/.netlify/functions/${fn}`,
+        { target: 'https://lawb.xyz', changeOrigin: true },
+      ])
+    ),
   },
   build: {
     // Enable minification and compression

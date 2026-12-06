@@ -793,7 +793,7 @@ const Mobile = () => {
         <video controls src="/assets/nexusminting.mp4" style={{ width: '100%' }} />
       </MobilePopup98>
       {/* Meme Generator Popup */}
-      <MobilePopup98 isOpen={showMemeGenerator} onClose={() => setShowMemeGenerator(false)} title="Meme Generator">
+      <MobilePopup98 isOpen={showMemeGenerator} onClose={() => setShowMemeGenerator(false)} title="Meme Generator" fill>
         <MemeGenerator />
       </MobilePopup98>
       {/* Miladychan Popup */}

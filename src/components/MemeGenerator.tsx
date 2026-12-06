@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createUseStyles } from 'react-jss';
 import { layoutWithLines, prepareWithSegments } from '@chenglou/pretext';
 import { getAlchemyNFTsForCollection, getCollectionNFTs, getOpenSeaNFTs, getOpenSeaSolanaNFTs, getOpenSeaSolanaNFTsByOwner } from '../mint';
@@ -8,228 +8,333 @@ import { v4 as uuidv4 } from 'uuid';
 import { ipfsToHttp } from '../utils/ipfs';
 import { useConnectionDisplay } from '../hooks/useConnectionDisplay';
 
+/**
+ * Meme Generator. Structure follows the standard meme maker (imgflip):
+ *   picture (kept at its own shape) | pick a picture from thumbnails,
+ *   one row per text box (text, fill colour, outline colour, settings),
+ *   every text box and sticker is dragged / resized / turned on the picture.
+ *
+ * - The meme lives in its own pixel space (1080 wide, height from the picture).
+ *   The on-screen canvas is that same canvas scaled by CSS, so Save/Share export
+ *   exactly what is on screen, at any window size.
+ * - Layout follows the size of the window it sits in (desktop popup, resized
+ *   popup, phone or tablet sheet), not the browser viewport.
+ * - Only Win98 parts: grey face, outset buttons, inset fields, group boxes,
+ *   status bar. JSS rule names avoid "icon", "piece", "popup", "square":
+ *   ThemeToggle.css has [class*=...] catch-alls for those.
+ */
+
+const COARSE = '@media (pointer: coarse)';
+const FONT = "'MS Sans Serif', Arial, sans-serif";
+
 const useStyles = createUseStyles({
-  container: {
-    display: 'flex',
-    flexDirection: 'row',
-    gap: 0,
-    padding: 0,
-    background: 'linear-gradient(180deg, #c0c0c0 0%, #808080 100%)', // Winamp metallic gradient
-    border: '2px outset #c0c0c0',
-    borderRadius: 0,
-    maxWidth: '100%',
-    width: '100%',
-    fontFamily: 'MS Sans Serif, Arial, sans-serif',
-    fontSize: 11,
-    boxSizing: 'border-box',
-    height: '100%',
-    overflow: 'hidden',
-    boxShadow: 'inset 1px 1px 0 #fff, inset -1px -1px 0 #000',
-    // Theme-aware styling
-    '.lawb-app-dark-mode &': {
-      background: '#000000 !important',
-      borderColor: '#00ff00 !important',
-      color: '#00ff00 !important',
-    },
-    '.lawb-app-light-mode &': {
-      background: 'linear-gradient(180deg, #c0c0c0 0%, #808080 100%)',
-    },
-    '@media (max-width: 768px)': {
-      flexDirection: 'column',
-    },
-    // Base Mini App optimization
-    ...(typeof window !== 'undefined' && (() => {
-      try {
-        return window.self !== window.top;
-      } catch (e) {
-        return true;
-      }
-    })() ? {
-      flexDirection: 'column',
-      height: '100%',
-      overflow: 'auto',
-    } : {}),
-  },
-  // Dark mode styles
-  header: {
-    textAlign: 'center',
-    marginBottom: 6,
-    padding: '4px',
-    background: 'linear-gradient(180deg, #000080 0%, #000060 100%)',
-    border: '1px inset #000',
-    color: '#fff',
-  },
-  subtitle: {
-    color: '#fff',
-    fontSize: '8px',
-    textAlign: 'center',
-    marginBottom: 0,
-    lineHeight: 1.2,
-  },
-  content: {
+  root: {
+    '--mg-face': '#c0c0c0',
+    '--mg-work': '#808080',
+    '--mg-field': '#ffffff',
+    '--mg-ink': '#000000',
+    '--mg-hi': '#ffffff',
+    '--mg-lo': '#808080',
+    '--mg-sel': '#000080',
     display: 'flex',
     flexDirection: 'column',
-    gap: 2,
-    flexShrink: 0,
-    width: '220px',
-    minWidth: '200px',
-    maxHeight: '100%',
-    overflowY: 'auto',
-    padding: '8px',
-    background: 'linear-gradient(180deg, #e0e0e0 0%, #c0c0c0 100%)',
-    borderRight: '2px inset #808080',
-    boxShadow: 'inset 1px 1px 0 #fff',
-    '@media (max-width: 768px)': {
-      width: '100%',
-      minWidth: 'auto',
-      maxHeight: '45%',
-      borderRight: 'none',
-      borderBottom: '2px inset #808080',
-    },
-  },
-  section: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 3,
-    marginBottom: 6,
-    padding: '4px',
-    background: 'linear-gradient(180deg, #f0f0f0 0%, #e0e0e0 100%)',
-    border: '1px inset #808080',
-  },
-  sectionTitle: {
-    fontWeight: 'bold',
-    color: '#000',
-    fontSize: 10,
-    borderBottom: '1px solid #808080',
-    paddingBottom: 2,
-    marginBottom: 3,
-    textTransform: 'uppercase',
-  },
-  row: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 2,
-    marginBottom: 2,
-  },
-  label: {
-    color: '#000',
-    fontWeight: 'bold',
-    fontSize: 9,
-    marginBottom: 2,
-  },
-  input: {
-    width: '100%',
-    padding: '3px 4px',
-    border: '2px inset #808080',
-    background: '#fff',
-    fontSize: 9,
-    fontFamily: 'MS Sans Serif, Arial, sans-serif',
-    color: '#000',
-    textTransform: 'uppercase',
-    boxSizing: 'border-box',
-  },
-  button: {
-    padding: '4px 8px',
-    background: 'linear-gradient(180deg, #e0e0e0 0%, #c0c0c0 100%)',
-    border: '2px outset #c0c0c0',
-    cursor: 'pointer',
-    fontSize: 9,
-    fontWeight: 'normal',
-    color: '#000',
-    borderRadius: 0,
-    width: '100%',
-    fontFamily: 'MS Sans Serif, Arial, sans-serif',
-    textAlign: 'center',
-    '&:hover': {
-      background: 'linear-gradient(180deg, #f0f0f0 0%, #e0e0e0 100%)',
-    },
-    '&:active': {
-      border: '2px inset #808080',
-      background: 'linear-gradient(180deg, #c0c0c0 0%, #a0a0a0 100%)',
-    },
-  },
-  effectButton: {
-    padding: '3px 6px',
-    background: 'linear-gradient(180deg, #e0e0e0 0%, #c0c0c0 100%)',
-    border: '2px outset #c0c0c0',
-    cursor: 'pointer',
-    fontSize: 8,
-    fontWeight: 'normal',
-    color: '#000',
-    borderRadius: 0,
     flex: 1,
-    fontFamily: 'MS Sans Serif, Arial, sans-serif',
-    '&:hover': {
-      background: 'linear-gradient(180deg, #f0f0f0 0%, #e0e0e0 100%)',
-    },
-    '&:active': {
-      border: '2px inset #808080',
-      background: 'linear-gradient(180deg, #c0c0c0 0%, #a0a0a0 100%)',
+    width: '100%',
+    height: '100%',
+    minHeight: 0,
+    boxSizing: 'border-box',
+    overflow: 'hidden',
+    background: 'var(--mg-face)',
+    color: 'var(--mg-ink)',
+    fontFamily: FONT,
+    fontSize: 12,
+    lineHeight: 1.25,
+    '& *': { boxSizing: 'border-box' },
+    [COARSE]: { fontSize: 15 },
+    '.lawb-app-dark-mode &': {
+      '--mg-face': '#000000',
+      '--mg-work': '#000000',
+      '--mg-field': '#000000',
+      '--mg-ink': '#00ff00',
+      '--mg-hi': '#00ff00',
+      '--mg-lo': '#00ff00',
+      '--mg-sel': '#00ff00',
     },
   },
-  memeArea: {
+  main: {
     display: 'flex',
-    justifyContent: 'center',
-    alignItems: 'center',
-    position: 'relative',
     flex: 1,
     minHeight: 0,
     minWidth: 0,
-    // Background will be overridden by dark mode CSS
-    backgroundImage: 'url("/assets/background.webp")',
-    backgroundRepeat: 'repeat',
-    backgroundSize: 'cover',
-    backgroundPosition: 'center',
-    border: '2px inset #808080',
-    borderRadius: 0,
-    padding: '12px',
-    boxShadow: 'inset 1px 1px 0 #000',
+  },
+  workArea: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+    // Handles may hang over the picture's edge, never over the controls.
+    overflow: 'hidden',
+    background: 'var(--mg-work)',
+    border: '2px inset var(--mg-hi)',
+  },
+  stage: {
+    position: 'relative',
+    flexShrink: 0,
+    background: '#000',
+    userSelect: 'none',
+    WebkitUserSelect: 'none',
+    WebkitTouchCallout: 'none',
   },
   canvas: {
-    border: '2px inset #000',
-    background: '#000',
-    maxWidth: '100%',
-    maxHeight: '100%',
-    width: 'auto',
-    height: 'auto',
-    objectFit: 'contain',
-    boxShadow: '0 0 10px rgba(0, 0, 0, 0.8)',
+    display: 'block',
+    width: '100% !important',
+    height: '100% !important',
+    maxWidth: 'none !important',
   },
-  dropdown: {
-    position: 'relative',
-  },
-  dropdownContent: {
+  layerBox: {
     position: 'absolute',
-    top: '100%',
-    left: 0,
-    background: '#fff',
-    border: '2px outset #fff',
-    borderRadius: 4,
-    zIndex: 10,
-    minWidth: 100,
-    maxHeight: 100,
-    overflowY: 'auto',
+    cursor: 'move',
+    touchAction: 'none',
   },
-  dropdownItem: {
-    padding: '3px 5px',
+  layerBoxOn: {
+    outline: '1px dashed #fff',
+    boxShadow: '0 0 0 1px #000',
+  },
+  grip: {
+    position: 'absolute',
+    width: 16,
+    height: 16,
+    padding: 0,
+    background: '#fff !important',
+    border: '1px solid #000 !important',
+    borderRadius: 0,
+    minWidth: '0 !important',
+    minHeight: '0 !important',
+    color: '#000 !important',
+    fontFamily: FONT,
+    fontSize: 12,
+    lineHeight: '14px',
+    textAlign: 'center',
+    touchAction: 'none',
+    [COARSE]: { width: 30, height: 30, fontSize: 18, lineHeight: '28px' },
+  },
+  panel: {
+    display: 'flex',
+    flexDirection: 'column',
+    flex: 1,
+    minWidth: 0,
+    minHeight: 0,
+  },
+  scroller: {
+    flex: 1,
+    minHeight: 0,
+    overflowY: 'auto',
+    overflowX: 'hidden',
+    WebkitOverflowScrolling: 'touch',
+    padding: 8,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 8,
+  },
+  group: {
+    margin: 0,
+    padding: '6px 8px 8px',
+    minWidth: 0,
+    border: '2px groove var(--mg-hi)',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 6,
+    '& legend': { padding: '0 4px', fontWeight: 'bold' },
+  },
+  row: {
+    display: 'flex',
+    gap: 6,
+    alignItems: 'center',
+    minWidth: 0,
+  },
+  button: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 26,
+    padding: '2px 10px',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    background: 'var(--mg-face)',
+    color: 'var(--mg-ink)',
+    border: '2px outset var(--mg-hi)',
+    borderRadius: 0,
+    fontFamily: FONT,
+    fontSize: 'inherit',
+    fontWeight: 'bold',
+    textAlign: 'center',
+    whiteSpace: 'nowrap',
     cursor: 'pointer',
-    fontSize: 9,
-    borderBottom: '1px solid #eee',
-    '&:hover': {
-      background: '#f0f0f0',
+    touchAction: 'manipulation',
+    '&:active': { borderStyle: 'inset' },
+    '&:disabled': { color: 'var(--mg-lo)', cursor: 'default' },
+    [COARSE]: { minHeight: 42 },
+  },
+  fit: { flex: 'none' },
+  field: {
+    flex: 1,
+    minWidth: 0,
+    width: '100%',
+    minHeight: 26,
+    padding: '2px 4px',
+    background: 'var(--mg-field)',
+    color: 'var(--mg-ink)',
+    border: '2px inset var(--mg-hi)',
+    borderRadius: 0,
+    fontFamily: FONT,
+    fontSize: 'inherit',
+    // 16px stops iOS Safari zooming the page when a field takes focus.
+    [COARSE]: { minHeight: 42, fontSize: 16 },
+  },
+  swatch: {
+    flex: 'none',
+    width: 28,
+    height: 26,
+    padding: 0,
+    background: 'var(--mg-field)',
+    border: '2px inset var(--mg-hi)',
+    borderRadius: 0,
+    cursor: 'pointer',
+    '&::-webkit-color-swatch-wrapper': { padding: 2 },
+    '&::-webkit-color-swatch': { border: '1px solid #000', borderRadius: 0 },
+    '&::-moz-color-swatch': { border: '1px solid #000', borderRadius: 0 },
+    [COARSE]: { width: 42, height: 42 },
+  },
+  gear: {
+    flex: 'none',
+    width: 30,
+    padding: 0,
+    [COARSE]: { width: 44 },
+  },
+  textRow: {
+    padding: 2,
+    border: '1px solid transparent',
+  },
+  textRowOn: {
+    border: '1px dotted var(--mg-sel)',
+  },
+  settings: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 6,
+    padding: '6px 2px 4px',
+  },
+  slider: {
+    flex: 1,
+    minWidth: 0,
+    height: 24,
+    margin: 0,
+    [COARSE]: { height: 36 },
+  },
+  sizeValue: {
+    width: 28,
+    textAlign: 'right',
+    fontVariantNumeric: 'tabular-nums',
+  },
+  check: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 24,
+    cursor: 'pointer',
+    whiteSpace: 'nowrap',
+    '& input': { width: 14, height: 14, margin: 0 },
+    [COARSE]: {
+      minHeight: 40,
+      '& input': { width: 22, height: 22 },
     },
+  },
+  tiles: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fill, minmax(52px, 1fr))',
+    gap: 4,
+    gridAutoRows: 'max-content',
+    alignContent: 'start',
+    maxHeight: 118,
+    overflowY: 'auto',
+    padding: 2,
+    background: 'var(--mg-field)',
+    border: '2px inset var(--mg-hi)',
+    [COARSE]: { gridTemplateColumns: 'repeat(auto-fill, minmax(60px, 1fr))', maxHeight: 138 },
+  },
+  tile: {
+    position: 'relative',
+    aspectRatio: '1',
+    minWidth: 0,
+    padding: 0,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    background: 'var(--mg-face)',
+    color: 'var(--mg-ink)',
+    border: '1px solid var(--mg-lo)',
+    borderRadius: 0,
+    fontFamily: FONT,
+    fontSize: 11,
+    fontWeight: 'bold',
+    overflow: 'hidden',
+    cursor: 'pointer',
+    touchAction: 'manipulation',
+    // Out of flow, so the tile's size comes from its column alone and stays square.
+    '& img': {
+      position: 'absolute',
+      inset: 0,
+      display: 'block',
+      width: '100%',
+      height: '100%',
+      margin: 0,
+      objectFit: 'cover',
+      pointerEvents: 'none',
+    },
+  },
+  tileOn: {
+    outline: '2px solid var(--mg-sel)',
+    outlineOffset: -2,
+  },
+  tileNote: {
+    gridColumn: '1 / -1',
+    padding: '10px 6px',
+    textAlign: 'center',
   },
   actions: {
     display: 'flex',
-    gap: 3,
-    justifyContent: 'center',
-    marginTop: 1,
+    flexDirection: 'column',
+    gap: 6,
+    flexShrink: 0,
+    padding: 8,
+    borderTop: '1px solid var(--mg-lo)',
+    boxShadow: 'inset 0 1px 0 var(--mg-hi)',
   },
+  infoBar: {
+    display: 'flex',
+    gap: 2,
+    flexShrink: 0,
+    padding: 2,
+    borderTop: '1px solid var(--mg-lo)',
+  },
+  infoCell: {
+    minWidth: 0,
+    minHeight: 20,
+    padding: '2px 6px',
+    border: '1px inset var(--mg-hi)',
+    display: 'flex',
+    alignItems: 'center',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    [COARSE]: { minHeight: 26, fontSize: 13 },
+  },
+  hidden: { display: 'none' },
 });
 
 // EVM collections resolve through the Alchemy proxy (same as the gallery): its CDN
 // copies are the only image source that reliably loads — ipfs.io / scatter.art
-// rate-limit browsers with 429s, which is what "broke" random picks.
+// rate-limit browsers with 429s.
 const NFT_COLLECTIONS = [
   { id: 'lawbsters', name: 'Lawbsters', api: 'opensea', slug: 'lawbsters', chain: 'ethereum', contract: COLLECTION_CONFIG.lawbsters },
   { id: 'lawbstarz', name: 'Lawbstarz', api: 'opensea', slug: 'lawbstarz', chain: 'ethereum', contract: COLLECTION_CONFIG.lawbstarz },
@@ -240,16 +345,7 @@ const NFT_COLLECTIONS = [
   { id: 'lawbstation', name: 'Lawbstation', api: 'opensea-solana', slug: 'lawbstation', chain: 'solana' },
   { id: 'nexus', name: 'Nexus', api: 'opensea-solana', slug: 'lawbnexus', chain: 'solana' },
 ];
-
-// Sticker type
-interface Sticker {
-  id: string;
-  src: string;
-  x: number;
-  y: number;
-  scale: number;
-  rotation: number;
-}
+const MINE = 'mine';
 
 const STOCK_STICKERS = [
   '/images/sticker1.png',
@@ -259,61 +355,148 @@ const STOCK_STICKERS = [
   '/images/sticker5.png',
 ];
 
-// Canvas size will be dynamic based on container
-const DEFAULT_CANVAS_SIZE = 400;
+const MAX_STICKERS = 8;
+const MAX_TEXTS = 8;
+/** Meme pixel space: always this wide; the height comes from the picture. */
+const MEME_W = 1080;
+const MIN_H = 360;
+const MAX_H = 2400;
+/** Text sizes run 10..100 as tuned on a 400px preview; K carries them into meme pixels. */
+const K = MEME_W / 400;
+const LINE = 1.12;
+const SHARE_TEXT = 'there is no meme i lawb you';
+
+type FontId = 'impact' | 'arial';
+const FONTS: Record<FontId, { label: string; css: string; weight: string }> = {
+  impact: { label: 'Impact', css: 'Impact, Anton, Haettenschweiler, "Arial Narrow Bold", sans-serif', weight: '' },
+  arial: { label: 'Arial', css: 'Arial, Helvetica, sans-serif', weight: 'bold ' },
+};
+
+interface TextLayer {
+  id: string;
+  kind: 'text';
+  label: string;
+  text: string;
+  /** centre and box, as fractions of the meme's width / height */
+  cx: number;
+  cy: number;
+  w: number;
+  h: number;
+  rot: number;
+  /** largest size (10..100); long text shrinks to stay inside the box */
+  size: number;
+  fill: string;
+  stroke: string;
+  caps: boolean;
+  font: FontId;
+  valign: 'top' | 'middle' | 'bottom';
+}
+
+interface StickerLayer {
+  id: string;
+  kind: 'sticker';
+  src: string;
+  cx: number;
+  cy: number;
+  /** width as a fraction of the meme's width; height follows the image */
+  w: number;
+  rot: number;
+}
+
+type Layer = TextLayer | StickerLayer;
+
+interface Thumb {
+  key: string;
+  thumb: string;
+  full: string;
+}
+
+const newText = (label: string, patch: Partial<TextLayer>): TextLayer => ({
+  id: uuidv4(),
+  kind: 'text',
+  label,
+  text: '',
+  cx: 0.5,
+  cy: 0.5,
+  w: 0.6,
+  h: 0.2,
+  rot: 0,
+  size: 50,
+  fill: '#ffffff',
+  stroke: '#000000',
+  caps: true,
+  font: 'impact',
+  valign: 'middle',
+  ...patch,
+});
+
+const defaultTexts = (): TextLayer[] => [
+  newText('Top text', { cy: 0.13, w: 0.96, h: 0.22, valign: 'top' }),
+  newText('Bottom text', { cy: 0.87, w: 0.96, h: 0.22, valign: 'bottom' }),
+];
+
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 const fallbackWrapWords = (text: string, maxWidth: number, ctx: CanvasRenderingContext2D): string[] => {
   const words = text.trim().split(/\s+/);
   if (!words.length || !words[0]) return [];
-
   const lines: string[] = [];
   let currentLine = words[0];
-
   for (let i = 1; i < words.length; i++) {
-    const word = words[i];
-    const testLine = `${currentLine} ${word}`;
-    const width = ctx.measureText(testLine).width;
-    if (width < maxWidth) {
+    const testLine = `${currentLine} ${words[i]}`;
+    if (ctx.measureText(testLine).width < maxWidth) {
       currentLine = testLine;
     } else {
       lines.push(currentLine);
-      currentLine = word;
+      currentLine = words[i];
     }
   }
-
   if (currentLine) lines.push(currentLine);
   return lines;
 };
 
-const wrapTextWithPretext = (
-  text: string,
-  font: string,
-  maxWidth: number,
-  fallbackCtx?: CanvasRenderingContext2D
-): string[] => {
+const wrapTextWithPretext = (text: string, font: string, maxWidth: number, fallbackCtx: CanvasRenderingContext2D): string[] => {
   const normalized = text.trim();
   if (!normalized) return [];
-
   try {
     const prepared = prepareWithSegments(normalized, font);
     const { lines } = layoutWithLines(prepared, maxWidth, 1);
-    const wrapped = lines
-      .map((line) => line.text.trim())
-      .filter((line) => line.length > 0);
-
-    if (wrapped.length > 0) {
-      return wrapped;
-    }
+    const wrapped = lines.map((line) => line.text.trim()).filter((line) => line.length > 0);
+    if (wrapped.length > 0) return wrapped;
   } catch {
-    // Fall through to existing word-wrap logic on any layout issue.
+    // Fall through to plain word wrap on any layout issue.
   }
-
-  if (fallbackCtx) {
-    return fallbackWrapWords(normalized, maxWidth, fallbackCtx);
-  }
-
-  return [normalized];
+  return fallbackWrapWords(normalized, maxWidth, fallbackCtx);
 };
+
+/** Largest size (up to the layer's own) at which the text fits its box. */
+function fitText(ctx: CanvasRenderingContext2D, layer: TextLayer, boxW: number, boxH: number) {
+  const text = layer.caps ? layer.text.toUpperCase() : layer.text;
+  const { css, weight } = FONTS[layer.font];
+  const attempt = (size: number) => {
+    const font = `${weight}${size}px ${css}`;
+    ctx.font = font;
+    const lines = wrapTextWithPretext(text, font, boxW, ctx);
+    const fits = lines.length * size * LINE <= boxH && lines.every((line) => ctx.measureText(line).width <= boxW);
+    return { size, font, lines, fits };
+  };
+  let hi = Math.max(8, Math.round(layer.size * K));
+  let best = attempt(hi);
+  if (best.fits) return best;
+  let lo = 8;
+  best = attempt(lo);
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    const t = attempt(mid);
+    if (t.fits) {
+      lo = mid;
+      best = t;
+    } else {
+      hi = mid;
+    }
+  }
+  return best;
+}
 
 /**
  * The canvas needs CORS-clean pixels and none of the NFT image hosts send them
@@ -326,10 +509,16 @@ function proxied(url: string): string {
   return `/.netlify/functions/image-proxy?url=${encodeURIComponent(url)}`;
 }
 
-function resolveNftImageUrl(nft: Partial<NFT> & Record<string, any>): string | null {
-  // Prefer a CDN copy (Alchemy/OpenSea hand back image_url) over the raw ipfs:// in `image`.
+/** Alchemy's CDN resizes on request: ask for what we show, not the multi-MB original. */
+function sized(url: string, px: number): string {
+  const m = url.match(/^https:\/\/nft2-cdn\.alchemy\.com\/(?!cdn-cgi\/)(.+)$/);
+  return m ? `https://nft2-cdn.alchemy.com/cdn-cgi/image/width=${px},height=${px},fit=scale-down/${m[1]}` : url;
+}
+
+function rawNftImageUrl(nft: Partial<NFT> & Record<string, any>): string | null {
+  // Prefer a CDN copy (Alchemy hands back image_url) over the raw ipfs:// in `image`.
   const direct = nft.image_url || nft.image_url_shrunk || nft.image || nft.old_image_url;
-  if (typeof direct === 'string' && direct.trim()) return proxied(ipfsToHttp(direct.trim()));
+  if (typeof direct === 'string' && direct.trim()) return ipfsToHttp(direct.trim());
 
   // Some providers embed image only in stringified metadata.
   const rawMeta = nft.metadata;
@@ -337,7 +526,7 @@ function resolveNftImageUrl(nft: Partial<NFT> & Record<string, any>): string | n
     try {
       const parsed = JSON.parse(rawMeta);
       const metaImage = parsed?.image || parsed?.image_url || parsed?.imageUrl;
-      if (typeof metaImage === 'string' && metaImage.trim()) return proxied(ipfsToHttp(metaImage.trim()));
+      if (typeof metaImage === 'string' && metaImage.trim()) return ipfsToHttp(metaImage.trim());
     } catch {
       // ignore malformed metadata payloads
     }
@@ -345,977 +534,914 @@ function resolveNftImageUrl(nft: Partial<NFT> & Record<string, any>): string | n
   return null;
 }
 
+function toThumbs(nfts: NFT[] | undefined | null): Thumb[] {
+  const out: Thumb[] = [];
+  const seen = new Set<string>();
+  for (const nft of nfts || []) {
+    const raw = rawNftImageUrl(nft as any);
+    if (!raw || seen.has(raw)) continue;
+    seen.add(raw);
+    out.push({ key: raw, thumb: sized(raw, 120), full: proxied(sized(raw, MEME_W)) });
+  }
+  return out;
+}
+
+function applyDeepFry(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const imageData = ctx.getImageData(0, 0, w, h);
+  const data = imageData.data;
+  const saturation = 1.8;
+  const sharpness = 1.3;
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i];
+    const g = data[i + 1];
+    const b = data[i + 2];
+    const avg = (r + g + b) / 3;
+    // Boost saturation with a warm bias, then brighten. Uint8ClampedArray clamps.
+    data[i] = Math.min(255, avg + (r - avg) * saturation) * sharpness;
+    data[i + 1] = Math.min(255, avg + (g - avg) * saturation * 0.7) * sharpness;
+    data[i + 2] = Math.min(255, avg + (b - avg) * saturation * 0.4) * sharpness;
+  }
+  ctx.putImageData(imageData, 0, 0);
+}
+
+function applyPixelate(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const block = Math.round(4 * K);
+  const imageData = ctx.getImageData(0, 0, w, h);
+  const px = new Uint32Array(imageData.data.buffer);
+  for (let y = 0; y < h; y += block) {
+    for (let x = 0; x < w; x += block) {
+      const c = px[y * w + x];
+      const yEnd = Math.min(h, y + block);
+      const xEnd = Math.min(w, x + block);
+      for (let py = y; py < yEnd; py++) px.fill(c, py * w + x, py * w + xEnd);
+    }
+  }
+  ctx.putImageData(imageData, 0, 0);
+}
+
+function applyGrain(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const imageData = ctx.getImageData(0, 0, w, h);
+  const data = imageData.data;
+  for (let i = 0; i < data.length; i += 4) {
+    const noise = (Math.random() - 0.5) * 50;
+    data[i] += noise;
+    data[i + 1] += noise;
+    data[i + 2] += noise;
+  }
+  ctx.putImageData(imageData, 0, 0);
+}
+
+/** Phones without Impact (Android) get Anton, its open look-alike, instead of a plain sans. */
+let memeFontReady: Promise<void> | null = null;
+function ensureMemeFont(): Promise<void> {
+  if (memeFontReady) return memeFontReady;
+  memeFontReady = (async () => {
+    try {
+      const ctx = document.createElement('canvas').getContext('2d');
+      if (!ctx) return;
+      const probe = 'MEME lawb 123';
+      ctx.font = '40px monospace';
+      const base = ctx.measureText(probe).width;
+      ctx.font = '40px Impact, monospace';
+      if (ctx.measureText(probe).width !== base) return; // Impact is installed
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = 'https://fonts.googleapis.com/css2?family=Anton&display=swap';
+      document.head.appendChild(link);
+      await new Promise((resolve) => {
+        link.onload = resolve;
+        link.onerror = resolve;
+      });
+      await (document as any).fonts?.load?.('40px Anton');
+    } catch {
+      // a plain sans is still readable
+    }
+  })();
+  return memeFontReady;
+}
+
 function MemeGenerator() {
   const classes = useStyles();
   const connectionDisplay = useConnectionDisplay();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [canvasSize, setCanvasSize] = useState(DEFAULT_CANVAS_SIZE);
-  // State for image
-  const [nftImage, setNftImage] = useState<string | null>(null);
-  // State for text
-  const [topText, setTopText] = useState('');
-  const [bottomText, setBottomText] = useState('');
-  const [topFontSize, setTopFontSize] = useState(50);
-  const [bottomFontSize, setBottomFontSize] = useState(50);
-  // State for effects
+
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  const [status, setStatus] = useState('');
+
+  // picture
+  const [source, setSource] = useState(NFT_COLLECTIONS[0].id);
+  const [thumbs, setThumbs] = useState<Thumb[]>([]);
+  const [nextPage, setNextPage] = useState<string | undefined>();
+  const [loadingList, setLoadingList] = useState(false);
+  const [listNote, setListNote] = useState('');
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [pickedKey, setPickedKey] = useState<string | null>(null);
+  const [baseImg, setBaseImg] = useState<HTMLImageElement | null>(null);
+  const [loadingImg, setLoadingImg] = useState(false);
+  const [turns, setTurns] = useState(0);
+
+  // text boxes + stickers
+  const [layers, setLayers] = useState<Layer[]>(defaultTexts);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [openSettings, setOpenSettings] = useState<string | null>(null);
+  const stickerImgs = useRef(new Map<string, HTMLImageElement>());
+  const [tick, setTick] = useState(0);
+
+  // effects
   const [deepFry, setDeepFry] = useState(false);
   const [pixelate, setPixelate] = useState(false);
   const [grain, setGrain] = useState(false);
-  const [showCollectionDropdown, setShowCollectionDropdown] = useState(false);
-  const [loadingNft, setLoadingNft] = useState(false);
-  // Sticker state
-  const [stickers, setStickers] = useState<Sticker[]>([]);
-  const [activeStickerId, setActiveStickerId] = useState<string | null>(null);
-  const stickerInputRef = useRef<HTMLInputElement>(null);
-  // Add placing state
-  const [placingStickerId, setPlacingStickerId] = useState<string | null>(null);
-  
-  // Calculate canvas size based on container - use full available space
-  useEffect(() => {
-    const updateCanvasSize = () => {
-      if (containerRef.current && canvasRef.current) {
-        const container = containerRef.current;
-        const memeArea = container.querySelector('[class*="memeArea"]') as HTMLElement;
-        if (memeArea) {
-          const availableWidth = memeArea.clientWidth - 24; // padding (12px * 2)
-          const availableHeight = memeArea.clientHeight - 24; // padding (12px * 2)
-          // Use the smaller dimension to keep it square, but use full available space
-          const size = Math.min(availableWidth, availableHeight);
-          if (size > 0) {
-            setCanvasSize(size);
-          }
-        }
-      }
+
+  const [showShare, setShowShare] = useState(false);
+
+  const texts = layers.filter((l): l is TextLayer => l.kind === 'text');
+  const stickerCount = layers.length - texts.length;
+
+  // ---- layout: follow the size of the window we sit in ----
+  useLayoutEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    const measure = () => {
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      setBox((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
     };
-    
-    // Use a small delay to ensure DOM is ready
-    const timeoutId = setTimeout(updateCanvasSize, 100);
-    updateCanvasSize();
-    
-    // Watch for layout changes (especially important for mobile)
-    const memeArea = containerRef.current?.querySelector('[class*="memeArea"]') as HTMLElement;
-    let resizeObserver: ResizeObserver | null = null;
-    if (memeArea && window.ResizeObserver) {
-      resizeObserver = new ResizeObserver(() => {
-        updateCanvasSize();
-      });
-      resizeObserver.observe(memeArea);
-    }
-    
-    window.addEventListener('resize', updateCanvasSize);
-    return () => {
-      clearTimeout(timeoutId);
-      window.removeEventListener('resize', updateCanvasSize);
-      if (resizeObserver) {
-        resizeObserver.disconnect();
-      }
-    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
   }, []);
 
-  // drawText and applyEffectsSafely moved inside drawMeme
-  const drawMemeToCanvas = async (canvas: HTMLCanvasElement, scaleFactor: number = 1, baseCanvasSize: number = canvasSize) => {
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    // Draw background image - fill entire canvas
-    if (nftImage) {
-      await new Promise<void>((resolve) => {
-        const img = new window.Image();
-        img.crossOrigin = 'anonymous';
-        img.onload = () => {
-          // Stretch image to fill entire canvas (match width and height exactly)
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          resolve();
-        };
-        img.onerror = () => resolve();
-        img.src = nftImage;
-      });
-    } else {
-      // Placeholder canvas when no image selected
-      ctx.fillStyle = '#8b0000'; // dark red
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const visible = box.w > 0 && box.h > 0;
+  const coarse = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
 
-      const message = 'ADD IMAGE OR SELECT RANDOM LAWB FROM COLLECTIONS';
-      ctx.textAlign = 'center';
-      ctx.strokeStyle = 'black';
-      ctx.lineWidth = 4;
-      ctx.fillStyle = 'white';
+  // meme pixel space
+  const srcW = baseImg ? (turns % 2 ? baseImg.naturalHeight : baseImg.naturalWidth) : 1;
+  const srcH = baseImg ? (turns % 2 ? baseImg.naturalWidth : baseImg.naturalHeight) : 1;
+  const memeH = baseImg ? clamp(Math.round((MEME_W * srcH) / srcW), MIN_H, MAX_H) : MEME_W;
 
-      const fontSize = Math.max(18, Math.floor(canvas.width * 0.06));
-      ctx.font = `${fontSize}px Impact`;
+  const infoH = coarse ? 32 : 26;
+  const pad = coarse ? 18 : 12;
+  const side = box.w >= 640 && box.w >= box.h * 1.1;
+  const panelW = clamp(Math.round(box.w * 0.44), 300, 400);
+  const mainH = Math.max(0, box.h - infoH);
+  const workW = side ? box.w - panelW : box.w;
+  const workH = side ? mainH : clamp(Math.round(mainH * 0.46), 150, box.w);
+  const scale = Math.max(0.02, Math.min((workW - pad * 2 - 4) / MEME_W, (workH - pad * 2 - 4) / memeH));
+  const stageW = Math.floor(MEME_W * scale);
+  const stageH = Math.floor(memeH * scale);
 
-      const maxWidth = canvas.width - 40;
-      const lines = wrapTextWithPretext(message, `${fontSize}px Impact`, maxWidth, ctx);
-
-      const totalHeight = lines.length * fontSize * 1.2;
-      const startY = (canvas.height - totalHeight) / 2 + fontSize;
-
-      lines.forEach((line, index) => {
-        const y = startY + index * fontSize * 1.2;
-        ctx.strokeText(line, canvas.width / 2, y);
-        ctx.fillText(line, canvas.width / 2, y);
-      });
-
-      // No image yet, so we don't draw top/bottom text or stickers
-      return;
-    }
-    // Draw text
-    const drawText = (ctx: CanvasRenderingContext2D) => {
-      ctx.textAlign = 'center';
-      ctx.strokeStyle = 'black';
-      ctx.lineWidth = 3;
-      ctx.fillStyle = 'white'; // Add white fill color
-      
-      // Top text - constrained to image (canvas)
-      if (topText) {
-        // Calculate font size based on BASE canvas size (display canvas), then scale for target canvas
-        const baseScaledFontSize = Math.min(topFontSize, baseCanvasSize * 0.15);
-        const scaledFontSize = baseScaledFontSize * scaleFactor;
-        ctx.font = `${scaledFontSize}px Impact`;
-        const maxWidth = canvas.width - (20 * scaleFactor); // Padding from edges, scaled
-        const lines = wrapTextWithPretext(topText.toUpperCase(), `${scaledFontSize}px Impact`, maxWidth, ctx);
-        lines.forEach((line, index) => {
-          const y = (scaledFontSize + (index * scaledFontSize * 1.2));
-          // Ensure text stays within canvas bounds
-          if (y <= canvas.height - (10 * scaleFactor)) { // Leave space for bottom text
-            ctx.strokeText(line, canvas.width / 2, y);
-            ctx.fillText(line, canvas.width / 2, y);
-          }
-        });
-      }
-      
-      // Bottom text - constrained to image (canvas)
-      if (bottomText) {
-        // Calculate font size based on BASE canvas size (display canvas), then scale for target canvas
-        const baseScaledFontSize = Math.min(bottomFontSize, baseCanvasSize * 0.15);
-        const scaledFontSize = baseScaledFontSize * scaleFactor;
-        ctx.font = `${scaledFontSize}px Impact`;
-        const maxWidth = canvas.width - (20 * scaleFactor); // Padding from edges, scaled
-        const lines = wrapTextWithPretext(bottomText.toUpperCase(), `${scaledFontSize}px Impact`, maxWidth, ctx);
-        lines.forEach((line, index) => {
-          const y = canvas.height - (lines.length - index) * scaledFontSize * 1.2 + scaledFontSize; // Position from bottom edge
-          // Ensure text stays within canvas bounds
-          if (y >= 10 * scaleFactor) { // Leave space for top text
-            ctx.strokeText(line, canvas.width / 2, y);
-            ctx.fillText(line, canvas.width / 2, y);
-          }
-        });
-      }
+  // ---- fonts ----
+  useEffect(() => {
+    if (!visible) return;
+    let dead = false;
+    void ensureMemeFont().then(() => {
+      if (!dead) setTick((t) => t + 1);
+    });
+    return () => {
+      dead = true;
     };
-    drawText(ctx);
-    // Draw stickers (wait for all images to load)
-    await Promise.all(stickers.map(sticker => new Promise<void>(resolve => {
-      const img = new window.Image();
-      img.src = sticker.src;
-      img.onload = () => {
-        ctx.save();
-        const stickerSize = 80 * sticker.scale * scaleFactor;
-        ctx.save();
-        ctx.translate(sticker.x * scaleFactor, sticker.y * scaleFactor);
-        ctx.rotate((sticker.rotation * Math.PI) / 180);
-        ctx.scale(sticker.scale * scaleFactor, sticker.scale * scaleFactor);
-        ctx.drawImage(img, -40, -40, 80, 80);
-        ctx.restore();
-        ctx.restore();
-        resolve();
-      };
-      img.onerror = () => resolve();
-    })));
-    // Apply effects last
-    try {
-      if (deepFry) applyDeepFry(canvas);
-      if (pixelate) applyPixelate(canvas);
-      if (grain) applyGrain(canvas);
-    } catch (error: unknown) {
-      console.warn('Effects could not be applied due to CORS restrictions. Try uploading your own image instead.', error);
-      setDeepFry(false);
-      setPixelate(false);
-      setGrain(false);
-    }
-  };
+  }, [visible]);
 
-  // Effect functions
-  const applyDeepFry = (canvas: HTMLCanvasElement) => {
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    
-    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const data = imageData.data;
-    
-    for (let i = 0; i < data.length; i += 4) {
-      const r = data[i];
-      const g = data[i + 1];
-      const b = data[i + 2];
-      
-      // Increase saturation and sharpening
-      const avg = (r + g + b) / 3;
-      const saturation = 1.8; // Increased saturation
-      
-      // Boost colors with better saturation
-      data[i] = Math.min(255, avg + (r - avg) * saturation);     // Red
-      data[i + 1] = Math.min(255, avg + (g - avg) * saturation * 0.7); // Green (reduced for warmer tone)
-      data[i + 2] = Math.min(255, avg + (b - avg) * saturation * 0.4); // Blue (reduced for warmer tone)
-      
-      // Add sharpening effect
-      const sharpness = 1.3;
-      data[i] = Math.min(255, Math.max(0, data[i] * sharpness));
-      data[i + 1] = Math.min(255, Math.max(0, data[i + 1] * sharpness));
-      data[i + 2] = Math.min(255, Math.max(0, data[i + 2] * sharpness));
-    }
-    
-    ctx.putImageData(imageData, 0, 0);
-  };
-
-  const applyPixelate = (canvas: HTMLCanvasElement) => {
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    
-    const pixelSize = 4; // Reduced from 8 to 4 for less pixelation
-    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const data = imageData.data;
-    const newData = new Uint8ClampedArray(data);
-    
-    for (let y = 0; y < canvas.height; y += pixelSize) {
-      for (let x = 0; x < canvas.width; x += pixelSize) {
-        // Get the color of the first pixel in this block
-        const index = (y * canvas.width + x) * 4;
-        const r = data[index];
-        const g = data[index + 1];
-        const b = data[index + 2];
-        const a = data[index + 3];
-        
-        // Fill the entire block with this color
-        for (let py = 0; py < pixelSize && y + py < canvas.height; py++) {
-          for (let px = 0; px < pixelSize && x + px < canvas.width; px++) {
-            const newIndex = ((y + py) * canvas.width + (x + px)) * 4;
-            newData[newIndex] = r;
-            newData[newIndex + 1] = g;
-            newData[newIndex + 2] = b;
-            newData[newIndex + 3] = a;
+  // ---- the picture list (only once the window is actually open) ----
+  const walletKey = connectionDisplay.connected ? `${connectionDisplay.namespace}:${connectionDisplay.address}` : '';
+  useEffect(() => {
+    if (!visible) return;
+    let dead = false;
+    setThumbs([]);
+    setNextPage(undefined);
+    setListNote('');
+    setLoadingList(true);
+    (async () => {
+      let nfts: NFT[] = [];
+      let pageKey: string | undefined;
+      if (source === MINE) {
+        const owner = connectionDisplay.address;
+        if (!connectionDisplay.connected || !owner) {
+          if (!dead) setListNote('Connect your wallet to see your NFTs here.');
+          return;
+        }
+        if (connectionDisplay.namespace === 'solana') {
+          const resp = await getOpenSeaSolanaNFTsByOwner(owner, 200);
+          nfts = resp.data.filter((nft) => {
+            const collection = String(nft.collection_id || '').toLowerCase();
+            return collection === 'lawbstation' || collection === 'lawbnexus';
+          });
+        } else {
+          for (const collection of NFT_COLLECTIONS.filter((c) => c.api !== 'opensea-solana')) {
+            try {
+              const resp =
+                collection.api === 'opensea'
+                  ? await getOpenSeaNFTs(collection.slug, 40, owner)
+                  : await getCollectionNFTs(collection.slug, 1, 40, owner);
+              nfts.push(...resp.data);
+            } catch (err) {
+              console.warn('[MemeGenerator] Failed to fetch owned NFTs for', collection.slug, err);
+            }
           }
         }
-      }
-    }
-    
-    ctx.putImageData(new ImageData(newData, canvas.width, canvas.height), 0, 0);
-  };
-
-  const applyGrain = (canvas: HTMLCanvasElement) => {
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    
-    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const data = imageData.data;
-    
-    for (let i = 0; i < data.length; i += 4) {
-      const noise = (Math.random() - 0.5) * 50; // Increased from 30 to 50 for more grain
-      
-      data[i] = Math.max(0, Math.min(255, data[i] + noise));     // Red
-      data[i + 1] = Math.max(0, Math.min(255, data[i + 1] + noise)); // Green
-      data[i + 2] = Math.max(0, Math.min(255, data[i + 2] + noise)); // Blue
-    }
-    
-    ctx.putImageData(imageData, 0, 0);
-  };
-
-  // Redraw when text, image, or effects change
-  useEffect(() => {
-    if (canvasRef.current) {
-      void drawMemeToCanvas(canvasRef.current);
-    }
-  }, [drawMemeToCanvas]);
-
-  // Mobile long press handlers
-  const longPressTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const longPressDelay = 500; // 500ms for long press
-
-  const handleCanvasTouchStart = (e: React.TouchEvent) => {
-    // Check if touch is on a sticker - if so, don't prevent default
-    const target = e.target as HTMLElement;
-    if (target.closest('[data-sticker-overlay]')) {
-      return; // Let sticker handle the touch
-    }
-    
-    e.preventDefault();
-    
-    // Start long press timer
-    longPressTimerRef.current = setTimeout(() => {
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-
-      // Show mobile context menu
-      if (navigator.share) {
-        // Use native sharing if available
-        canvas.toBlob((blob) => {
-          if (blob) {
-            const file = new File([blob], 'meme.png', { type: 'image/png' });
-            navigator.share({
-              title: 'Lawb Meme',
-              text: 'Check out this meme I made!',
-              files: [file]
-            }).catch(() => {
-              // Fallback to download if sharing fails
-              handleSave();
-            });
-          }
-        });
+        if (!dead && !nfts.length) setListNote('No Lawb NFTs found in this wallet.');
       } else {
-        // Fallback to download
-        handleSave();
+        const collection = NFT_COLLECTIONS.find((c) => c.id === source) || NFT_COLLECTIONS[0];
+        const contract = (collection as { contract?: { address: string; chainId: number } }).contract;
+        if (contract) {
+          const resp = await getAlchemyNFTsForCollection(contract.address, 50, contract.chainId);
+          nfts = resp.data;
+          pageKey = resp.pageKey;
+        } else if (collection.api === 'opensea-solana') {
+          nfts = (await getOpenSeaSolanaNFTs(collection.slug, 50)).data;
+        } else {
+          nfts = (await getCollectionNFTs(collection.slug, 1, 50)).data;
+        }
+        if (!dead && !nfts.length) setListNote(`Nothing to show from ${collection.name} right now.`);
       }
-    }, longPressDelay);
-  };
+      if (dead) return;
+      setThumbs(toThumbs(nfts));
+      setNextPage(pageKey);
+    })()
+      .catch((err) => {
+        console.error('[MemeGenerator] Error fetching NFTs:', err);
+        if (!dead) setListNote('Could not load these right now. Try again in a moment.');
+      })
+      .finally(() => {
+        if (!dead) setLoadingList(false);
+      });
+    return () => {
+      dead = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, source, source === MINE ? walletKey : '']);
 
-  const handleCanvasTouchEnd = () => {
-    // Clear the timer if touch ends before long press
-    if (longPressTimerRef.current) {
-      clearTimeout(longPressTimerRef.current);
-      longPressTimerRef.current = null;
+  const loadMore = async () => {
+    const collection = NFT_COLLECTIONS.find((c) => c.id === source);
+    const contract = (collection as { contract?: { address: string; chainId: number } } | undefined)?.contract;
+    if (!contract || !nextPage || loadingList) return;
+    setLoadingList(true);
+    try {
+      const resp = await getAlchemyNFTsForCollection(contract.address, 50, contract.chainId, nextPage);
+      setThumbs((prev) => {
+        const have = new Set(prev.map((t) => t.key));
+        return [...prev, ...toThumbs(resp.data).filter((t) => !have.has(t.key))];
+      });
+      setNextPage(resp.pageKey);
+    } catch (err) {
+      console.error('[MemeGenerator] Error fetching more NFTs:', err);
+      setStatus('Could not load more right now.');
+    } finally {
+      setLoadingList(false);
     }
   };
 
-  const handleCanvasTouchMove = (e: React.TouchEvent) => {
-    // Check if touch is on a sticker - if so, don't clear timer
-    const target = e.target as HTMLElement;
-    if (target.closest('[data-sticker-overlay]')) {
-      return; // Let sticker handle the touch
-    }
-    
-    // Clear the timer if finger moves (prevents accidental long press)
-    if (longPressTimerRef.current) {
-      clearTimeout(longPressTimerRef.current);
-      longPressTimerRef.current = null;
-    }
+  const pickThumb = (t: Thumb) => {
+    setPickedKey(t.key);
+    setImageUrl(t.full);
+    setTurns(0);
   };
 
-  // Prevent context menu on right click for desktop
-  const handleCanvasContextMenu = (e: React.MouseEvent) => {
-    e.preventDefault();
+  const pickRandom = () => {
+    if (!thumbs.length) return;
+    const pool = thumbs.length > 1 ? thumbs.filter((t) => t.key !== pickedKey) : thumbs;
+    pickThumb(pool[Math.floor(Math.random() * pool.length)]);
   };
 
-  // Handlers
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      setNftImage(URL.createObjectURL(file));
+      setPickedKey(null);
+      setImageUrl(URL.createObjectURL(file));
+      setTurns(0);
     }
+    e.target.value = '';
   };
-  const handleRestart = () => {
-    setNftImage(null);
-    setTopText('');
-    setBottomText('');
-    setTopFontSize(50);
-    setBottomFontSize(50);
-    setDeepFry(false);
-    setPixelate(false);
-    setGrain(false);
+
+  useEffect(() => {
+    if (!imageUrl) {
+      setBaseImg(null);
+      setLoadingImg(false);
+      return;
+    }
+    let dead = false;
+    const img = new window.Image();
+    img.crossOrigin = 'anonymous';
+    setLoadingImg(true);
+    img.onload = () => {
+      if (dead) return;
+      setBaseImg(img);
+      setLoadingImg(false);
+      setStatus('');
+    };
+    img.onerror = () => {
+      if (dead) return;
+      setLoadingImg(false);
+      setStatus('That picture did not load. Try another one.');
+    };
+    img.src = imageUrl;
+    return () => {
+      dead = true;
+    };
+  }, [imageUrl]);
+
+  // ---- layers ----
+  const patchLayer = (id: string, patch: Partial<TextLayer> | Partial<StickerLayer>) =>
+    setLayers((prev) => prev.map((l) => (l.id === id ? ({ ...l, ...patch } as Layer) : l)));
+
+  const removeLayer = (id: string) => {
+    setLayers((prev) => prev.filter((l) => l.id !== id));
+    setSelectedId((cur) => (cur === id ? null : cur));
+    setOpenSettings((cur) => (cur === id ? null : cur));
   };
+
+  const addText = () => {
+    if (texts.length >= MAX_TEXTS) return;
+    const used = new Set(texts.map((t) => t.label));
+    let n = texts.length + 1;
+    while (used.has(`Text #${n}`)) n++;
+    const layer = newText(`Text #${n}`, { cy: 0.5 + ((layers.length % 4) - 1.5) * 0.06 });
+    setLayers((prev) => [...prev, layer]);
+    setSelectedId(layer.id);
+  };
+
+  const stickerAspect = (src: string) => {
+    const img = stickerImgs.current.get(src);
+    return img && img.naturalWidth ? img.naturalHeight / img.naturalWidth : 1;
+  };
+
+  const addSticker = (src: string) => {
+    if (stickerCount >= MAX_STICKERS) {
+      setStatus(`${MAX_STICKERS} stickers max. Remove one first.`);
+      return;
+    }
+    if (!stickerImgs.current.has(src)) {
+      const img = new window.Image();
+      img.onload = () => setTick((t) => t + 1);
+      img.src = src;
+      stickerImgs.current.set(src, img);
+    }
+    const layer: StickerLayer = { id: uuidv4(), kind: 'sticker', src, cx: 0.5 + ((layers.length % 4) - 1.5) * 0.06, cy: 0.5, w: 0.25, rot: 0 };
+    setLayers((prev) => [...prev, layer]);
+    setSelectedId(layer.id);
+    setStatus(baseImg ? 'Drag it. Handles turn and resize.' : 'Stickers show once you pick a picture.');
+  };
+
+  const handleStickerUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) addSticker(URL.createObjectURL(file));
+    e.target.value = '';
+  };
+
+  /** A layer's box in meme pixels. */
+  const rectOf = (l: Layer) => {
+    const w = l.w * MEME_W;
+    const h = l.kind === 'text' ? l.h * memeH : w * stickerAspect(l.src);
+    return { cx: l.cx * MEME_W, cy: l.cy * memeH, w, h };
+  };
+
+  // ---- drawing (synchronous: every image is already loaded) ----
+  const draw = useCallback(
+    (canvas: HTMLCanvasElement) => {
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return;
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      if (!baseImg) {
+        ctx.fillStyle = '#8b0000';
+        ctx.fillRect(0, 0, W, H);
+        const size = Math.floor(W * 0.06);
+        const font = `${size}px ${FONTS.impact.css}`;
+        ctx.font = font;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = size * 0.12;
+        ctx.strokeStyle = '#000';
+        ctx.fillStyle = '#fff';
+        const lines = wrapTextWithPretext('ADD IMAGE OR SELECT RANDOM LAWB FROM COLLECTIONS', font, W - 40 * K, ctx);
+        const top = (H - lines.length * size * 1.2) / 2;
+        lines.forEach((line, i) => {
+          const y = top + (i + 0.5) * size * 1.2;
+          ctx.strokeText(line, W / 2, y);
+          ctx.fillText(line, W / 2, y);
+        });
+        return;
+      }
+
+      // Picture: its own shape, turned in quarter steps; cropped only at the extremes.
+      const odd = turns % 2 === 1;
+      const dw = odd ? H : W;
+      const dh = odd ? W : H;
+      const iw = baseImg.naturalWidth;
+      const ih = baseImg.naturalHeight;
+      const cropW = Math.min(iw, (ih * dw) / dh);
+      const cropH = Math.min(ih, (iw * dh) / dw);
+      ctx.save();
+      ctx.translate(W / 2, H / 2);
+      ctx.rotate((turns * Math.PI) / 2);
+      ctx.drawImage(baseImg, (iw - cropW) / 2, (ih - cropH) / 2, cropW, cropH, -dw / 2, -dh / 2, dw, dh);
+      ctx.restore();
+
+      for (const layer of layers) {
+        const w = layer.w * W;
+        ctx.save();
+        ctx.translate(layer.cx * W, layer.cy * H);
+        ctx.rotate((layer.rot * Math.PI) / 180);
+        if (layer.kind === 'sticker') {
+          const img = stickerImgs.current.get(layer.src);
+          if (img && img.complete && img.naturalWidth) {
+            const h = (w * img.naturalHeight) / img.naturalWidth;
+            ctx.drawImage(img, -w / 2, -h / 2, w, h);
+          }
+        } else if (layer.text.trim()) {
+          const h = layer.h * H;
+          const { size, font, lines } = fitText(ctx, layer, w, h);
+          const blockH = lines.length * size * LINE;
+          const top = layer.valign === 'top' ? -h / 2 : layer.valign === 'bottom' ? h / 2 - blockH : -blockH / 2;
+          ctx.font = font;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = Math.max(3, size * 0.13);
+          ctx.strokeStyle = layer.stroke;
+          ctx.fillStyle = layer.fill;
+          lines.forEach((line, i) => {
+            const y = top + (i + 0.5) * size * LINE;
+            ctx.strokeText(line, 0, y);
+            ctx.fillText(line, 0, y);
+          });
+        }
+        ctx.restore();
+      }
+
+      try {
+        if (deepFry) applyDeepFry(ctx, W, H);
+        if (pixelate) applyPixelate(ctx, W, H);
+        if (grain) applyGrain(ctx, W, H);
+      } catch (error: unknown) {
+        console.warn('[MemeGenerator] effects need CORS-clean pixels', error);
+      }
+    },
+    // tick: a sticker image or the meme font finished loading
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [baseImg, turns, layers, deepFry, pixelate, grain, tick]
+  );
+
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      if (canvasRef.current) draw(canvasRef.current);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [draw, memeH]);
+
+  // ---- dragging on the picture: one pointer path for mouse, touch and pen ----
+  const toMeme = (clientX: number, clientY: number) => {
+    const rect = stageRef.current!.getBoundingClientRect();
+    return {
+      x: ((clientX - rect.left) / rect.width) * MEME_W,
+      y: ((clientY - rect.top) / rect.height) * memeH,
+    };
+  };
+
+  const beginDrag = (e: React.PointerEvent<HTMLElement>, onMove: (pt: { x: number; y: number }) => void) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const el = e.currentTarget;
+    const pointerId = e.pointerId;
+    try {
+      el.setPointerCapture(pointerId);
+    } catch {
+      /* capture is a nicety */
+    }
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId === pointerId) onMove(toMeme(ev.clientX, ev.clientY));
+    };
+    const end = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', end);
+      el.removeEventListener('pointercancel', end);
+    };
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+  };
+
+  const startMove = (e: React.PointerEvent<HTMLElement>, l: Layer) => {
+    setSelectedId(l.id);
+    const start = toMeme(e.clientX, e.clientY);
+    beginDrag(e, (pt) =>
+      patchLayer(l.id, {
+        cx: clamp(l.cx + (pt.x - start.x) / MEME_W, 0, 1),
+        cy: clamp(l.cy + (pt.y - start.y) / memeH, 0, 1),
+      })
+    );
+  };
+
+  const startRotate = (e: React.PointerEvent<HTMLElement>, l: Layer) => {
+    const r = rectOf(l);
+    const angleOf = (pt: { x: number; y: number }) => (Math.atan2(pt.y - r.cy, pt.x - r.cx) * 180) / Math.PI;
+    const startAngle = angleOf(toMeme(e.clientX, e.clientY));
+    beginDrag(e, (pt) => {
+      const rot = l.rot + angleOf(pt) - startAngle;
+      const norm = ((rot % 360) + 540) % 360 - 180;
+      patchLayer(l.id, { rot: Math.abs(norm) < 3 ? 0 : norm }); // snaps level
+    });
+  };
+
+  const startResize = (e: React.PointerEvent<HTMLElement>, l: Layer) => {
+    const r = rectOf(l);
+    const start = toMeme(e.clientX, e.clientY);
+    const startDist = Math.max(1, Math.hypot(start.x - r.cx, start.y - r.cy));
+    const a = (-l.rot * Math.PI) / 180;
+    beginDrag(e, (pt) => {
+      const dx = pt.x - r.cx;
+      const dy = pt.y - r.cy;
+      if (l.kind === 'sticker') {
+        patchLayer(l.id, { w: clamp((l.w * Math.hypot(dx, dy)) / startDist, 0.04, 2) });
+      } else {
+        // the box grows about its centre, along its own (turned) axes
+        const lx = Math.abs(dx * Math.cos(a) - dy * Math.sin(a));
+        const ly = Math.abs(dx * Math.sin(a) + dy * Math.cos(a));
+        patchLayer(l.id, { w: clamp((2 * lx) / MEME_W, 0.1, 1.5), h: clamp((2 * ly) / memeH, 0.05, 1.5) });
+      }
+    });
+  };
+
+  // ---- save / share ----
+  const getMemeBlob = (): Promise<Blob | null> =>
+    new Promise((resolve) => {
+      const canvas = canvasRef.current;
+      if (!canvas || !baseImg) return resolve(null);
+      try {
+        canvas.toBlob((blob) => resolve(blob), 'image/png');
+      } catch {
+        resolve(null);
+      }
+    });
+
+  const needImage = () => setStatus('Pick a picture first.');
+
   const handleSave = async () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    
-    // Create a high-resolution canvas for saving (1080x1080)
-    const SAVE_RESOLUTION = 1080;
-    const saveCanvas = document.createElement('canvas');
-    saveCanvas.width = SAVE_RESOLUTION;
-    saveCanvas.height = SAVE_RESOLUTION;
-    
-    // Calculate scale factor: save canvas size / display canvas size
-    const scaleFactor = SAVE_RESOLUTION / canvasSize;
-    
-    // Draw the meme to the high-res canvas with proper scaling
-    // Pass baseCanvasSize so font size is calculated from display canvas, not save canvas
-    await drawMemeToCanvas(saveCanvas, scaleFactor, canvasSize);
-    
-    // Save the high-resolution image
+    const blob = await getMemeBlob();
+    if (!blob) return needImage();
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.download = 'meme.png';
-    link.href = saveCanvas.toDataURL('image/png');
+    link.href = url;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    setStatus(`Saved meme.png (${MEME_W} x ${memeH}).`);
   };
 
-  const getMemeBlob = async (): Promise<Blob | null> => {
-    const canvas = canvasRef.current;
-    if (!canvas) return null;
-    
-    const SAVE_RESOLUTION = 1080;
-    const saveCanvas = document.createElement('canvas');
-    saveCanvas.width = SAVE_RESOLUTION;
-    saveCanvas.height = SAVE_RESOLUTION;
-    
-    // Calculate scale factor: save canvas size / display canvas size
-    const scaleFactor = SAVE_RESOLUTION / canvasSize;
-    
-    // Pass baseCanvasSize so font size is calculated from display canvas, not save canvas
-    await drawMemeToCanvas(saveCanvas, scaleFactor, canvasSize);
-    
-    return new Promise((resolve) => {
-      saveCanvas.toBlob((blob) => {
-        resolve(blob);
-      }, 'image/png');
-    });
+  /** true = the native share sheet took it (or the user closed it). */
+  const shareNative = async (blob: Blob): Promise<boolean> => {
+    const file = new File([blob], 'meme.png', { type: 'image/png' });
+    const nav: any = navigator;
+    if (!(nav.share && nav.canShare && nav.canShare({ files: [file] }))) return false;
+    try {
+      await nav.share({ title: 'Lawb Meme', text: SHARE_TEXT, files: [file] });
+      return true;
+    } catch (e) {
+      return (e as DOMException)?.name === 'AbortError';
+    }
+  };
+
+  /** Share: the phone's own share sheet with the image attached; elsewhere, the four sites. */
+  const handleShareButton = async () => {
+    const blob = await getMemeBlob();
+    if (!blob) return needImage();
+    if (await shareNative(blob)) return;
+    setShowShare((v) => !v);
   };
 
   const handleShare = async (platform: 'x' | 'telegram' | 'base' | 'farcaster') => {
     const blob = await getMemeBlob();
-    if (!blob) return;
-    
-    const shareText = 'there is no meme i lawb you';
-    const file = new File([blob], 'meme.png', { type: 'image/png' });
-    const imageUrl = URL.createObjectURL(blob);
-    const nav: any = navigator;
-
-    // Best case: native share with image (mainly mobile)
-    if (nav.share && nav.canShare && nav.canShare({ files: [file] })) {
-      try {
-        await nav.share({
-          title: 'Lawb Meme',
-          text: shareText,
-          files: [file],
-        });
-        URL.revokeObjectURL(imageUrl);
-        return;
-      } catch {
-        // fall through to web fallbacks
-      }
-    }
-
-    // Helper: copy text and open image in new tab
-    const prepareClipboardAndImage = async () => {
-      try {
-        if (navigator.clipboard && (navigator.clipboard as any).writeText) {
-          await navigator.clipboard.writeText(shareText);
-        }
-      } catch {
-        // ignore clipboard errors
-      }
-      window.open(imageUrl, '_blank');
-    };
-    
-    let url = '';
-    
-    switch (platform) {
-      case 'x':
-        url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}`;
-        await prepareClipboardAndImage();
-        window.open(url, '_blank', 'width=550,height=420');
-        alert('Text copied to clipboard and image opened in a new tab. Attach the image in the X composer.');
-        break;
-        
-      case 'telegram':
-        url = `https://t.me/share/url?url=${encodeURIComponent(window.location.href)}&text=${encodeURIComponent(shareText)}`;
-        await prepareClipboardAndImage();
-        window.open(url, '_blank');
-        alert('Text copied to clipboard and image opened in a new tab. Attach the image in Telegram.');
-        break;
-        
-      case 'base':
-        await prepareClipboardAndImage();
-        url = 'https://www.base.org/';
-        window.open(url, '_blank');
-        alert('Text copied to clipboard and image opened in a new tab. Post it from your Base-connected app.');
-        break;
-        
-      case 'farcaster':
-        await prepareClipboardAndImage();
-        url = `https://warpcast.com/~/compose?text=${encodeURIComponent(shareText)}`;
-        window.open(url, '_blank');
-        alert('Text copied to clipboard and image opened in a new tab. Attach the image in Farcaster.');
-        break;
-    }
-
-    URL.revokeObjectURL(imageUrl);
-  };
-
-  // Fetch a random NFT image from a collection
-  const handlePickRandomNft = async (collection: typeof NFT_COLLECTIONS[0]) => {
-    setLoadingNft(true);
-    setShowCollectionDropdown(false);
+    if (!blob) return needImage();
     try {
-      console.log('Fetching NFTs for collection:', collection);
-      let nfts;
-      const contract = (collection as { contract?: { address: string; chainId: number } }).contract;
-      if (contract) {
-        // Random page of the collection from Alchemy (CDN-hosted images).
-        const resp = await getAlchemyNFTsForCollection(contract.address, 50, contract.chainId);
-        nfts = resp.data;
-      } else if (collection.api === 'opensea') {
-        console.log('Using OpenSea API for:', collection.slug);
-        const resp = await getOpenSeaNFTs(collection.slug, 50);
-        nfts = resp.data;
-        console.log('OpenSea response:', resp);
-      } else if (collection.api === 'opensea-solana') {
-        console.log('Using Solana collection API:', collection.slug);
-        const resp = await getOpenSeaSolanaNFTs(collection.slug, 50);
-        nfts = resp.data;
-        console.log('Solana collection response:', resp);
-        
-        // If no NFTs found, show helpful message
-        if (!nfts || nfts.length === 0) {
-          alert('No NFTs found in this Solana collection. Try uploading your own image or use other collections.');
-          return;
-        }
-      } else {
-        console.log('Using Scatter API for:', collection.slug);
-        const resp = await getCollectionNFTs(collection.slug, 1, 50);
-        nfts = resp.data;
-        console.log('Scatter response:', resp);
-      }
-      if (nfts && nfts.length > 0) {
-        // Scatter can return entries with null image fields; only pick from resolvable image URLs.
-        const candidates = nfts
-          .map((nft) => ({ nft, imageUrl: resolveNftImageUrl(nft as any) }))
-          .filter((x) => typeof x.imageUrl === 'string' && !!x.imageUrl) as Array<{ nft: any; imageUrl: string }>;
-
-        if (!candidates.length) {
-          alert('No valid image URLs were found for this collection right now. Try again.');
-          return;
-        }
-
-        const pick = candidates[Math.floor(Math.random() * candidates.length)];
-        const randomNft = pick.nft;
-        const imageUrl = pick.imageUrl;
-        console.log('Selected NFT:', randomNft);
-        console.log('Image URL:', imageUrl);
-        setNftImage(imageUrl);
-      } else {
-        console.log('No NFTs found in collection');
-        alert('No NFTs found in this collection.');
-      }
-    } catch (err) {
-      console.error('Error fetching NFTs:', err);
-      alert('Failed to fetch NFT images. Check console for details.');
-    } finally {
-      setLoadingNft(false);
+      await navigator.clipboard?.writeText(SHARE_TEXT);
+    } catch {
+      // ignore clipboard errors
     }
+    const blobUrl = URL.createObjectURL(blob);
+    window.open(blobUrl, '_blank');
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+
+    const text = encodeURIComponent(SHARE_TEXT);
+    const target = {
+      x: { url: `https://twitter.com/intent/tweet?text=${text}`, where: 'the X composer' },
+      telegram: { url: `https://t.me/share/url?url=${encodeURIComponent(window.location.href)}&text=${text}`, where: 'Telegram' },
+      base: { url: 'https://www.base.org/', where: 'your Base-connected app' },
+      farcaster: { url: `https://warpcast.com/~/compose?text=${text}`, where: 'Farcaster' },
+    }[platform];
+    window.open(target.url, '_blank');
+    setStatus(`Text copied, image opened in a new tab. Attach it in ${target.where}.`);
   };
 
-  const handlePickFromMyNfts = async () => {
-    if (!connectionDisplay.connected || !connectionDisplay.address) {
-      alert('Connect your wallet first to load My NFTs.');
-      return;
-    }
-
-    setLoadingNft(true);
-    setShowCollectionDropdown(false);
-    try {
-      const owner = connectionDisplay.address;
-      let nfts: NFT[] = [];
-
-      if (connectionDisplay.namespace === 'solana') {
-        const resp = await getOpenSeaSolanaNFTsByOwner(owner, 200);
-        nfts = resp.data.filter((nft) => {
-          const collection = String(nft.collection_id || '').toLowerCase();
-          return collection === 'lawbstation' || collection === 'lawbnexus';
-        });
-      } else {
-        const owned: NFT[] = [];
-        const evmCollections = NFT_COLLECTIONS.filter((collection) => collection.api !== 'opensea-solana');
-        for (const collection of evmCollections) {
-          try {
-            if (collection.api === 'opensea') {
-              const resp = await getOpenSeaNFTs(collection.slug, 40, owner);
-              owned.push(...resp.data);
-            } else {
-              const resp = await getCollectionNFTs(collection.slug, 1, 40, owner);
-              owned.push(...resp.data);
-            }
-          } catch (err) {
-            console.warn('[MemeGenerator] Failed to fetch owned NFTs for', collection.slug, err);
-          }
-        }
-        nfts = owned;
-      }
-
-      const candidates = nfts
-        .map((nft) => ({ nft, imageUrl: resolveNftImageUrl(nft as any) }))
-        .filter((x) => typeof x.imageUrl === 'string' && !!x.imageUrl) as Array<{ nft: NFT; imageUrl: string }>;
-
-      if (!candidates.length) {
-        alert('No usable NFTs found in your wallet yet.');
-        return;
-      }
-
-      const pick = candidates[Math.floor(Math.random() * candidates.length)];
-      setNftImage(pick.imageUrl);
-    } catch (err) {
-      console.error('Error fetching My NFTs:', err);
-      alert('Failed to load My NFTs. Try again in a moment.');
-    } finally {
-      setLoadingNft(false);
-    }
+  const handleReset = () => {
+    setImageUrl(null);
+    setPickedKey(null);
+    setTurns(0);
+    setLayers(defaultTexts());
+    setSelectedId(null);
+    setOpenSettings(null);
+    setDeepFry(false);
+    setPixelate(false);
+    setGrain(false);
+    setShowShare(false);
+    setStatus('');
   };
 
-  // Improved addSticker: use functional setStickers, prevent duplicates, and set placingStickerId
-  const addSticker = (src: string) => {
-    // Center the sticker on the canvas
-    const centerX = canvasSize / 2;
-    const centerY = canvasSize / 2;
-    const newSticker = {
-      id: uuidv4(),
-      src,
-      x: centerX,
-      y: centerY,
-      scale: 1,
-      rotation: 0,
-    };
-    setStickers(prev => {
-      if (prev.length >= 2) return prev;
-      // Prevent adding the same sticker twice in rapid succession
-      if (prev.some(s => s.src === src && !s.id.startsWith('upload-'))) return prev;
-      return [
-        ...prev,
-        newSticker,
-      ];
-    });
-    // Auto-activate the sticker so it's immediately draggable
-    setPlacingStickerId(newSticker.id as string);
-  };
-  // Upload sticker handler
-  const handleStickerUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const url = URL.createObjectURL(file);
-      addSticker(url);
-    }
-  };
-  // Less sensitive rotation
-  const handleStickerRotate = (id: string, startAngle: number, startRotation: number, clientX: number, clientY: number) => {
-    if (!canvasRef.current) return;
-    const canvas = canvasRef.current;
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
-    
-    const canvasX = (clientX - rect.left) * scaleX;
-    const canvasY = (clientY - rect.top) * scaleY;
-    
-    setStickers(stickers => stickers.map(s => {
-      if (s.id !== id) return s;
-      const centerX = s.x;
-      const centerY = s.y;
-      const angle = Math.atan2(canvasY - centerY, canvasX - centerX) * 180 / Math.PI;
-      return { ...s, rotation: startRotation + (angle - startAngle) * 0.5 }; // Slow down rotation
-    }));
-  };
-  // Place sticker mode logic - activate sticker when clicked
-  const handleStickerClick = (id: string) => {
-    setPlacingStickerId(id); // Always activate when clicked
-  };
-  // Remove sticker
-  const removeSticker = (id: string) => {
-    setStickers(stickers => stickers.filter(s => s.id !== id));
-  };
-
-  // Less sensitive resize
-  const handleStickerResize = (id: string, clientX: number, startX: number, startScale: number) => {
-    if (!canvasRef.current) return;
-    const canvas = canvasRef.current;
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    
-    const delta = (clientX - startX) * scaleX / 80;
-    setStickers(stickers => stickers.map(s => 
-      s.id === id ? { ...s, scale: Math.max(0.2, Math.min(3, startScale + delta * 0.2)) } : s
-    ));
-  };
+  const busy = loadingImg;
+  const gripOffset = coarse ? -15 : -8;
+  const canLoadMore = !!nextPage && source !== MINE;
 
   return (
-    <div className={classes.container} ref={containerRef} style={{ height: '100%' }}>
-      <div className={classes.content}>
-        <div className={classes.header}>
-          <h2 style={{ color: '#fff', marginBottom: 2, fontSize: '12px', textAlign: 'center', fontWeight: 'bold' }}>LAWB MEME MAKER</h2>
-          <p className={classes.subtitle}>
-            <a href="https://memedepot.com/d/lawb" target="_blank" rel="noopener noreferrer" style={{ color: '#fff', textDecoration: 'underline' }}>
-              MEME DEPOT
-            </a>
-          </p>
+    <div className={classes.root} ref={rootRef}>
+      <div className={classes.main} style={{ flexDirection: side ? 'row' : 'column' }}>
+        <div className={classes.workArea} style={{ width: workW, height: side ? undefined : workH, alignSelf: side ? 'stretch' : undefined }}>
+          <div
+            ref={stageRef}
+            className={classes.stage}
+            style={{ width: stageW, height: stageH }}
+            onPointerDown={() => setSelectedId(null)}
+            onContextMenu={(e) => e.preventDefault()}
+          >
+            <canvas ref={canvasRef} width={MEME_W} height={memeH} className={classes.canvas} />
+            {baseImg &&
+              layers.map((layer) => {
+                const on = selectedId === layer.id;
+                const empty = layer.kind === 'text' && !layer.text.trim();
+                if (empty && !on) return null;
+                const r = rectOf(layer);
+                return (
+                  <div
+                    key={layer.id}
+                    className={`${classes.layerBox} ${on ? classes.layerBoxOn : ''}`}
+                    style={{
+                      left: `${layer.cx * 100}%`,
+                      top: `${layer.cy * 100}%`,
+                      width: `${(r.w / MEME_W) * 100}%`,
+                      height: `${(r.h / memeH) * 100}%`,
+                      transform: `translate(-50%, -50%) rotate(${layer.rot}deg)`,
+                      zIndex: on ? 3 : 2,
+                    }}
+                    onPointerDown={(e) => startMove(e, layer)}
+                  >
+                    {on && (
+                      <>
+                        <button
+                          type="button"
+                          className={classes.grip}
+                          style={{ left: gripOffset, top: gripOffset, cursor: 'pointer' }}
+                          title="Remove"
+                          aria-label="Remove"
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            removeLayer(layer.id);
+                          }}
+                        >
+                          ×
+                        </button>
+                        <button
+                          type="button"
+                          className={classes.grip}
+                          style={{ right: gripOffset, top: gripOffset, cursor: 'grab', borderRadius: '50%' }}
+                          title="Turn"
+                          aria-label="Turn"
+                          onPointerDown={(e) => startRotate(e, layer)}
+                        />
+                        <button
+                          type="button"
+                          className={classes.grip}
+                          style={{ right: gripOffset, bottom: gripOffset, cursor: 'nwse-resize' }}
+                          title="Resize"
+                          aria-label="Resize"
+                          onPointerDown={(e) => startResize(e, layer)}
+                        />
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+          </div>
         </div>
-        <div className={classes.section}>
-          <div className={classes.sectionTitle}>Collections</div>
-          <div className={classes.row}>
-            <div className={classes.dropdown}>
-              <button className={classes.button} onClick={() => setShowCollectionDropdown(v => !v)}>
-                Collections
-              </button>
-              {showCollectionDropdown && (
-                <div className={classes.dropdownContent}>
-                  {NFT_COLLECTIONS.map(col => (
-                    <div key={col.id} className={classes.dropdownItem} onClick={() => { void handlePickRandomNft(col); }}>
+
+        <div className={classes.panel} style={side ? { width: panelW, flex: 'none' } : undefined}>
+          <div className={classes.scroller}>
+            <fieldset className={classes.group}>
+              <legend>Picture</legend>
+              <div className={classes.row}>
+                <select className={classes.field} value={source} aria-label="Pictures from" onChange={(e) => setSource(e.target.value)}>
+                  {NFT_COLLECTIONS.map((col) => (
+                    <option key={col.id} value={col.id}>
                       {col.name}
-                    </div>
+                    </option>
                   ))}
+                  <option value={MINE}>My NFTs</option>
+                </select>
+                <label className={`${classes.button} ${classes.fit}`}>
+                  Upload
+                  <input type="file" accept="image/*" className={classes.hidden} onChange={handleImageUpload} />
+                </label>
+                <button type="button" className={`${classes.button} ${classes.fit}`} disabled={!baseImg} onClick={() => setTurns((t) => (t + 1) % 4)}>
+                  Rotate
+                </button>
+              </div>
+              <div className={classes.tiles} style={side && box.h >= 560 ? { maxHeight: 176 } : undefined}>
+                {thumbs.length > 0 && (
+                  <button type="button" className={classes.tile} onClick={pickRandom}>
+                    Random
+                  </button>
+                )}
+                {thumbs.map((t) => (
+                  <button
+                    key={t.key}
+                    type="button"
+                    className={`${classes.tile} ${pickedKey === t.key ? classes.tileOn : ''}`}
+                    title="Use this picture"
+                    onClick={() => pickThumb(t)}
+                  >
+                    <img
+                      src={t.thumb}
+                      alt=""
+                      loading="lazy"
+                      draggable={false}
+                      onError={(e) => {
+                        const tile = e.currentTarget.parentElement;
+                        if (tile) tile.style.display = 'none';
+                      }}
+                    />
+                  </button>
+                ))}
+                {canLoadMore && !loadingList && (
+                  <button type="button" className={classes.tile} onClick={() => void loadMore()}>
+                    More
+                  </button>
+                )}
+                {loadingList && <div className={classes.tileNote}>Loading...</div>}
+                {!loadingList && !thumbs.length && <div className={classes.tileNote}>{listNote || ' '}</div>}
+              </div>
+            </fieldset>
+
+            <fieldset className={classes.group}>
+              <legend>Text</legend>
+              {texts.map((t) => (
+                <div key={t.id} className={`${classes.textRow} ${selectedId === t.id ? classes.textRowOn : ''}`}>
+                  <div className={classes.row}>
+                    <input
+                      className={classes.field}
+                      style={t.caps ? { textTransform: 'uppercase' } : undefined}
+                      type="text"
+                      value={t.text}
+                      placeholder={t.label}
+                      aria-label={t.label}
+                      enterKeyHint="done"
+                      onFocus={() => setSelectedId(t.id)}
+                      onChange={(e) => patchLayer(t.id, { text: e.target.value })}
+                    />
+                    <input
+                      className={classes.swatch}
+                      type="color"
+                      value={t.fill}
+                      title="Text colour"
+                      aria-label={`${t.label} colour`}
+                      onChange={(e) => patchLayer(t.id, { fill: e.target.value })}
+                    />
+                    <input
+                      className={classes.swatch}
+                      type="color"
+                      value={t.stroke}
+                      title="Outline colour"
+                      aria-label={`${t.label} outline colour`}
+                      onChange={(e) => patchLayer(t.id, { stroke: e.target.value })}
+                    />
+                    <button
+                      type="button"
+                      className={`${classes.button} ${classes.gear}`}
+                      title="Text settings"
+                      aria-label={`${t.label} settings`}
+                      aria-expanded={openSettings === t.id}
+                      onClick={() => {
+                        setSelectedId(t.id);
+                        setOpenSettings((cur) => (cur === t.id ? null : t.id));
+                      }}
+                    >
+                      ...
+                    </button>
+                  </div>
+                  {openSettings === t.id && (
+                    <div className={classes.settings}>
+                      <div className={classes.row}>
+                        <span>Size</span>
+                        <input
+                          className={classes.slider}
+                          type="range"
+                          min={10}
+                          max={100}
+                          value={t.size}
+                          aria-label={`${t.label} size`}
+                          onChange={(e) => patchLayer(t.id, { size: Number(e.target.value) })}
+                        />
+                        <span className={classes.sizeValue}>{t.size}</span>
+                      </div>
+                      <div className={classes.row}>
+                        <select
+                          className={classes.field}
+                          value={t.font}
+                          aria-label={`${t.label} font`}
+                          onChange={(e) => patchLayer(t.id, { font: e.target.value as FontId })}
+                        >
+                          {(Object.keys(FONTS) as FontId[]).map((f) => (
+                            <option key={f} value={f}>
+                              {FONTS[f].label}
+                            </option>
+                          ))}
+                        </select>
+                        <label className={classes.check}>
+                          <input type="checkbox" checked={t.caps} onChange={(e) => patchLayer(t.id, { caps: e.target.checked })} />
+                          ALL CAPS
+                        </label>
+                        <button type="button" className={`${classes.button} ${classes.fit}`} onClick={() => removeLayer(t.id)}>
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-            <button className={classes.button} onClick={() => { void handlePickFromMyNfts(); }}>
-              My NFTs
-            </button>
-            <label className={classes.button} style={{ marginBottom: 0, width: 'auto', alignSelf: 'flex-start', padding: '2px 6px' }}>
-              Upload Image
-              <input type="file" accept="image/*" style={{ display: 'none' }} onChange={handleImageUpload} />
-            </label>
-            {loadingNft && <span style={{ color: '#00ffff', marginLeft: 8, fontSize: '12px' }}>Loading NFT...</span>}
-          </div>
-        </div>
-        <div className={classes.section}>
-          <div className={classes.sectionTitle}>Text</div>
-          <div className={classes.row}>
-            <span className={classes.label}>Top Text:</span>
-            <input className={classes.input} type="text" value={topText} onChange={e => setTopText(e.target.value)} placeholder="Enter top text..." />
-            <div style={{ display: 'flex', gap: 4, alignItems: 'center', marginTop: 2 }}>
-              <span className={classes.label} style={{ marginBottom: 0, minWidth: '30px' }}>Size:</span>
-              <input className={classes.input} type="number" min={10} max={100} value={topFontSize} onChange={e => setTopFontSize(Number(e.target.value))} style={{ width: '60px', textAlign: 'center' }} />
-            </div>
-          </div>
-          <div className={classes.row}>
-            <span className={classes.label}>Bottom Text:</span>
-            <input className={classes.input} type="text" value={bottomText} onChange={e => setBottomText(e.target.value)} placeholder="Enter bottom text..." />
-            <div style={{ display: 'flex', gap: 4, alignItems: 'center', marginTop: 2 }}>
-              <span className={classes.label} style={{ marginBottom: 0, minWidth: '30px' }}>Size:</span>
-              <input className={classes.input} type="number" min={10} max={100} value={bottomFontSize} onChange={e => setBottomFontSize(Number(e.target.value))} style={{ width: '60px', textAlign: 'center' }} />
-            </div>
-          </div>
-        </div>
-        <div className={classes.section}>
-          <div className={classes.sectionTitle}>Effects</div>
-          <div className={classes.row}>
-            <button className={classes.effectButton} style={{ background: deepFry ? 'linear-gradient(180deg, #000080 0%, #000060 100%)' : undefined, color: deepFry ? '#fff' : undefined }} onClick={() => setDeepFry(v => !v)}>Deep Fry</button>
-            <button className={classes.effectButton} style={{ background: pixelate ? 'linear-gradient(180deg, #000080 0%, #000060 100%)' : undefined, color: pixelate ? '#fff' : undefined }} onClick={() => setPixelate(v => !v)}>Pixelate</button>
-            <button className={classes.effectButton} style={{ background: grain ? 'linear-gradient(180deg, #000080 0%, #000060 100%)' : undefined, color: grain ? '#fff' : undefined }} onClick={() => setGrain(v => !v)}>Grain</button>
-          </div>
-        </div>
-        <div className={classes.section}>
-          <div className={classes.sectionTitle}>Stickers</div>
-          <div className={classes.row}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 2, marginBottom: 4 }}>
-              {STOCK_STICKERS.map((src, i) => (
-                <img key={src} src={src} alt={`sticker${i+1}`} style={{ width: '100%', aspectRatio: '1', cursor: 'pointer', border: '1px inset #808080', borderRadius: 0 }} onClick={() => addSticker(src)} />
               ))}
-            </div>
-            <label className={classes.button} style={{ marginBottom: 0 }}>
-              Upload Sticker
-              <input type="file" accept="image/*" style={{ display: 'none' }} ref={stickerInputRef} onChange={handleStickerUpload} />
-            </label>
+              <div className={classes.row}>
+                <button type="button" className={classes.button} disabled={texts.length >= MAX_TEXTS} onClick={addText}>
+                  Add Text
+                </button>
+              </div>
+            </fieldset>
+
+            <fieldset className={classes.group}>
+              <legend>Stickers</legend>
+              <div className={classes.tiles}>
+                {STOCK_STICKERS.map((src, i) => (
+                  <button key={src} type="button" className={classes.tile} title={`Add sticker ${i + 1}`} onClick={() => addSticker(src)}>
+                    <img src={src} alt={`sticker ${i + 1}`} draggable={false} style={{ objectFit: 'contain' }} />
+                  </button>
+                ))}
+                <label className={classes.tile}>
+                  Upload
+                  <input type="file" accept="image/*" className={classes.hidden} onChange={handleStickerUpload} />
+                </label>
+              </div>
+            </fieldset>
+
+            <fieldset className={classes.group}>
+              <legend>Effects</legend>
+              <div className={classes.row} style={{ flexWrap: 'wrap', columnGap: 16 }}>
+                <label className={classes.check}>
+                  <input type="checkbox" checked={deepFry} onChange={(e) => setDeepFry(e.target.checked)} />
+                  Deep Fry
+                </label>
+                <label className={classes.check}>
+                  <input type="checkbox" checked={pixelate} onChange={(e) => setPixelate(e.target.checked)} />
+                  Pixelate
+                </label>
+                <label className={classes.check}>
+                  <input type="checkbox" checked={grain} onChange={(e) => setGrain(e.target.checked)} />
+                  Grain
+                </label>
+              </div>
+            </fieldset>
           </div>
-        </div>
-        <div className={classes.actions}>
-          <button className={classes.button} onClick={handleSave}>Save Image</button>
-          <button className={classes.button} onClick={handleRestart}>Restart</button>
-        </div>
-        <div className={classes.section}>
-          <div className={classes.sectionTitle}>Share</div>
-          <div className={classes.row} style={{ flexDirection: 'row', gap: 4, flexWrap: 'wrap' }}>
-            <button className={classes.button} onClick={() => handleShare('x')} style={{ flex: '1 1 45%', minWidth: '90px' }}>X.com</button>
-            <button className={classes.button} onClick={() => handleShare('telegram')} style={{ flex: '1 1 45%', minWidth: '90px' }}>Telegram</button>
-            <button className={classes.button} onClick={() => handleShare('base')} style={{ flex: '1 1 45%', minWidth: '90px' }}>Base</button>
-            <button className={classes.button} onClick={() => handleShare('farcaster')} style={{ flex: '1 1 45%', minWidth: '90px' }}>Farcaster</button>
+
+          <div className={classes.actions}>
+            {showShare && (
+              <div className={classes.row}>
+                <button type="button" className={classes.button} onClick={() => void handleShare('x')}>X.com</button>
+                <button type="button" className={classes.button} onClick={() => void handleShare('telegram')}>Telegram</button>
+                <button type="button" className={classes.button} onClick={() => void handleShare('base')}>Base</button>
+                <button type="button" className={classes.button} onClick={() => void handleShare('farcaster')}>Farcaster</button>
+              </div>
+            )}
+            <div className={classes.row}>
+              <button type="button" className={classes.button} onClick={() => void handleSave()}>Save Image</button>
+              <button type="button" className={classes.button} aria-expanded={showShare} onClick={() => void handleShareButton()}>Share</button>
+              <button type="button" className={`${classes.button} ${classes.fit}`} onClick={handleReset}>Reset</button>
+            </div>
           </div>
         </div>
       </div>
 
-      <div className={classes.memeArea} style={{ position: 'relative' }}>
-        <canvas 
-          ref={canvasRef} 
-          width={canvasSize} 
-          height={canvasSize} 
-          className={classes.canvas}
-          onTouchStart={handleCanvasTouchStart}
-          onTouchEnd={handleCanvasTouchEnd}
-          onTouchMove={handleCanvasTouchMove}
-          onContextMenu={handleCanvasContextMenu}
-          style={{ touchAction: 'none', width: `${canvasSize}px`, height: `${canvasSize}px` }}
-        />
-        
-        {/* Overlay stickers for manipulation */}
-        {canvasRef.current && stickers.map(sticker => {
-          const rect = canvasRef.current!.getBoundingClientRect();
-          const scale = rect.width / canvasSize;
-          const stickerSize = 80 * sticker.scale * scale;
-          
-          return (
-            <div
-              key={sticker.id}
-              data-sticker-overlay
-              style={{
-                position: 'absolute',
-                left: `${(sticker.x / canvasSize) * 100}%`,
-                top: `${(sticker.y / canvasSize) * 100}%`,
-                width: `${(80 * sticker.scale / canvasSize) * 100}%`,
-                height: `${(80 * sticker.scale / canvasSize) * 100}%`,
-                transform: `translate(-50%, -50%) rotate(${sticker.rotation}deg)`,
-                cursor: placingStickerId === sticker.id ? 'move' : 'pointer',
-                pointerEvents: 'auto',
-                zIndex: 10,
-                border: placingStickerId === sticker.id ? '2px solid #0f380f' : 'none',
-                boxShadow: placingStickerId === sticker.id ? '0 0 8px #0f380f' : 'none',
-                touchAction: 'none',
-              }}
-              onClick={() => handleStickerClick(sticker.id)}
-              onMouseDown={e => {
-                if (placingStickerId === sticker.id) {
-                  e.stopPropagation();
-                  setActiveStickerId(sticker.id);
-                  const rect = canvasRef.current!.getBoundingClientRect();
-                  const startCanvasX = sticker.x;
-                  const startCanvasY = sticker.y;
-                  const startMouseX = e.clientX;
-                  const startMouseY = e.clientY;
-                  const onMove = (moveEvent: MouseEvent) => {
-                    const scaleX = canvasSize / rect.width;
-                    const scaleY = canvasSize / rect.height;
-                    const deltaX = (moveEvent.clientX - startMouseX) * scaleX;
-                    const deltaY = (moveEvent.clientY - startMouseY) * scaleY;
-                    const newX = startCanvasX + deltaX;
-                    const newY = startCanvasY + deltaY;
-                    const halfW = 40 * sticker.scale;
-                    const halfH = 40 * sticker.scale;
-                    setStickers(stickers => stickers.map(s => 
-                      s.id === sticker.id ? { 
-                        ...s, 
-                        x: Math.max(halfW, Math.min(canvasSize - halfW, newX)),
-                        y: Math.max(halfH, Math.min(canvasSize - halfH, newY))
-                      } : s
-                    ));
-                  };
-                  const onUp = () => {
-                    window.removeEventListener('mousemove', onMove);
-                    window.removeEventListener('mouseup', onUp);
-                    setActiveStickerId(null);
-                  };
-                  window.addEventListener('mousemove', onMove);
-                  window.addEventListener('mouseup', onUp);
-                }
-              }}
-              onTouchStart={e => {
-                e.stopPropagation();
-                if (placingStickerId === sticker.id) {
-                  const touch = e.touches[0];
-                  setActiveStickerId(sticker.id);
-                  const rect = canvasRef.current!.getBoundingClientRect();
-                  const startCanvasX = sticker.x;
-                  const startCanvasY = sticker.y;
-                  const startTouchX = touch.clientX;
-                  const startTouchY = touch.clientY;
-                  const onMove = (moveEvent: TouchEvent) => {
-                    if (moveEvent.touches.length === 0) return;
-                    const touch = moveEvent.touches[0];
-                    const scaleX = canvasSize / rect.width;
-                    const scaleY = canvasSize / rect.height;
-                    const deltaX = (touch.clientX - startTouchX) * scaleX;
-                    const deltaY = (touch.clientY - startTouchY) * scaleY;
-                    const newX = startCanvasX + deltaX;
-                    const newY = startCanvasY + deltaY;
-                    const halfW = 40 * sticker.scale;
-                    const halfH = 40 * sticker.scale;
-                    setStickers(stickers => stickers.map(s => 
-                      s.id === sticker.id ? { 
-                        ...s, 
-                        x: Math.max(halfW, Math.min(canvasSize - halfW, newX)),
-                        y: Math.max(halfH, Math.min(canvasSize - halfH, newY))
-                      } : s
-                    ));
-                  };
-                  const onEnd = () => {
-                    window.removeEventListener('touchmove', onMove);
-                    window.removeEventListener('touchend', onEnd);
-                    setActiveStickerId(null);
-                  };
-                  window.addEventListener('touchmove', onMove, { passive: false });
-                  window.addEventListener('touchend', onEnd);
-                } else {
-                  // Activate sticker on first touch
-                  handleStickerClick(sticker.id);
-                }
-              }}
-            >
-              <img src={sticker.src} alt="sticker" style={{ width: '100%', height: '100%', userSelect: 'none', pointerEvents: 'none' }} draggable={false} />
-              {placingStickerId === sticker.id && (
-                <>
-                  {/* Rotate handle */}
-                  <div style={{ position: 'absolute', right: '-20px', top: '50%', transform: 'translateY(-50%)', width: '20px', height: '20px', background: '#c4cfa1', borderRadius: '50%', border: '2px solid #0f380f', cursor: 'grab', zIndex: 11, touchAction: 'none' }}
-                    onMouseDown={e => {
-                      e.stopPropagation();
-                      const rect = canvasRef.current!.getBoundingClientRect();
-                      const centerX = rect.left + rect.width * (sticker.x / canvasSize);
-                      const centerY = rect.top + rect.height * (sticker.y / canvasSize);
-                      const startAngle = Math.atan2(e.clientY - centerY, e.clientX - centerX) * 180 / Math.PI;
-                      const startRotation = sticker.rotation;
-                      const onMove = (moveEvent: MouseEvent) => {
-                        handleStickerRotate(sticker.id, startAngle, startRotation, moveEvent.clientX, moveEvent.clientY);
-                      };
-                      const onUp = () => {
-                        window.removeEventListener('mousemove', onMove);
-                        window.removeEventListener('mouseup', onUp);
-                      };
-                      window.addEventListener('mousemove', onMove);
-                      window.addEventListener('mouseup', onUp);
-                    }}
-                    onTouchStart={e => {
-                      e.stopPropagation();
-                      const touch = e.touches[0];
-                      const rect = canvasRef.current!.getBoundingClientRect();
-                      const centerX = rect.left + rect.width * (sticker.x / canvasSize);
-                      const centerY = rect.top + rect.height * (sticker.y / canvasSize);
-                      const startAngle = Math.atan2(touch.clientY - centerY, touch.clientX - centerX) * 180 / Math.PI;
-                      const startRotation = sticker.rotation;
-                      const onMove = (moveEvent: TouchEvent) => {
-                        if (moveEvent.touches.length === 0) return;
-                        const touch = moveEvent.touches[0];
-                        handleStickerRotate(sticker.id, startAngle, startRotation, touch.clientX, touch.clientY);
-                      };
-                      const onEnd = () => {
-                        window.removeEventListener('touchmove', onMove);
-                        window.removeEventListener('touchend', onEnd);
-                      };
-                      window.addEventListener('touchmove', onMove, { passive: false });
-                      window.addEventListener('touchend', onEnd);
-                    }}
-                  />
-                  {/* Resize handle */}
-                  <div style={{ position: 'absolute', bottom: '-20px', right: '-20px', width: '20px', height: '20px', background: '#c4cfa1', borderRadius: '50%', border: '2px solid #0f380f', cursor: 'nwse-resize', zIndex: 11, touchAction: 'none' }}
-                    onMouseDown={e => {
-                      e.stopPropagation();
-                      const startX = e.clientX;
-                      const startScale = sticker.scale;
-                      const onMove = (moveEvent: MouseEvent) => {
-                        handleStickerResize(sticker.id, moveEvent.clientX, startX, startScale);
-                      };
-                      const onUp = () => {
-                        window.removeEventListener('mousemove', onMove);
-                        window.removeEventListener('mouseup', onUp);
-                      };
-                      window.addEventListener('mousemove', onMove);
-                      window.addEventListener('mouseup', onUp);
-                    }}
-                    onTouchStart={e => {
-                      e.stopPropagation();
-                      const touch = e.touches[0];
-                      const startX = touch.clientX;
-                      const startScale = sticker.scale;
-                      const onMove = (moveEvent: TouchEvent) => {
-                        if (moveEvent.touches.length === 0) return;
-                        const touch = moveEvent.touches[0];
-                        handleStickerResize(sticker.id, touch.clientX, startX, startScale);
-                      };
-                      const onEnd = () => {
-                        window.removeEventListener('touchmove', onMove);
-                        window.removeEventListener('touchend', onEnd);
-                      };
-                      window.addEventListener('touchmove', onMove, { passive: false });
-                      window.addEventListener('touchend', onEnd);
-                    }}
-                  />
-                  {/* Remove sticker button */}
-                  <button style={{ position: 'absolute', top: '-20px', left: '-20px', width: '20px', height: '20px', background: '#8b956d', color: '#0f380f', border: '2px solid #0f380f', borderRadius: '50%', fontSize: '12px', cursor: 'pointer', zIndex: 12, fontWeight: 'bold' }} onClick={(e) => { e.stopPropagation(); removeSticker(sticker.id); }}>×</button>
-                </>
-              )}
-            </div>
-          );
-        })}
+      <div className={classes.infoBar}>
+        <div className={classes.infoCell} style={{ flex: 1 }} role="status">
+          {busy ? 'Loading picture...' : status || (baseImg ? ' ' : 'Pick a picture to start.')}
+        </div>
+        <div className={classes.infoCell} style={{ flex: 'none' }}>
+          <a href="https://memedepot.com/d/lawb" target="_blank" rel="noopener noreferrer" style={{ color: 'inherit', padding: 0, minHeight: 0, lineHeight: 'inherit', fontSize: 'inherit' }}>
+            Meme Depot
+          </a>
+        </div>
       </div>
     </div>
   );

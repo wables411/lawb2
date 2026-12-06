@@ -258,9 +258,11 @@ interface PopupProps {
   initialPosition?: { x: number, y: number };
   initialSize?: { width: number | string, height: number | string };
   zIndex?: number;
+  /** Content fills the window edge to edge and manages its own scrolling. */
+  flush?: boolean;
 }
 
-function Popup({ id, isOpen, onClose, onMinimize, children, title, initialPosition, initialSize, zIndex }: PopupProps) {
+function Popup({ id, isOpen, onClose, onMinimize, children, title, initialPosition, initialSize, zIndex, flush }: PopupProps) {
   const classes = useStyles({ isOpen });
   const nodeRef = useRef<HTMLDivElement>(null);
   const resizeRef = useRef<HTMLDivElement>(null);
@@ -428,7 +430,7 @@ function Popup({ id, isOpen, onClose, onMinimize, children, title, initialPositi
             </button>
           </div>
         </div>
-        <div className={classes.content}>
+        <div className={classes.content} style={flush ? { padding: 0, overflow: 'hidden' } : undefined}>
           {children}
         </div>
         <div ref={resizeRef} className={classes.resizeHandle} title="Resize" />
