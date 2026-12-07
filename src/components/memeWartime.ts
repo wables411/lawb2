@@ -217,7 +217,20 @@ export function warAudio(): AudioContext | null {
       const d = noise.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
+    // iPhone: Web Audio follows the ringer switch unless the session is 'playback' (Safari 16.4+),
+    // same as Reef Run's sounds.
+    try {
+      const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+      if (session) session.type = 'playback';
+    } catch {
+      // older browsers
+    }
     if (audio.state === 'suspended') void audio.resume();
+    // Silent blip inside the tap: iOS needs a sound started in the gesture, resume() alone is not enough.
+    const blip = audio.createBufferSource();
+    blip.buffer = audio.createBuffer(1, 1, audio.sampleRate);
+    blip.connect(audio.destination);
+    blip.start(0);
     return audio;
   } catch {
     return null;
