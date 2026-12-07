@@ -7,6 +7,7 @@ import type { NFT } from '../mint';
 import { v4 as uuidv4 } from 'uuid';
 import { ipfsToHttp } from '../utils/ipfs';
 import { useConnectionDisplay } from '../hooks/useConnectionDisplay';
+import { drawPixelSplats, FACE, gunshot, planShots, warAudio, type Splat } from './memeWartime';
 
 /**
  * Meme Generator. Structure follows the standard meme maker (imgflip):
@@ -36,6 +37,7 @@ const useStyles = createUseStyles({
     '--mg-hi': '#ffffff',
     '--mg-lo': '#808080',
     '--mg-sel': '#000080',
+    position: 'relative',
     display: 'flex',
     flexDirection: 'column',
     flex: 1,
@@ -330,6 +332,23 @@ const useStyles = createUseStyles({
     [COARSE]: { minHeight: 26, fontSize: 13 },
   },
   hidden: { display: 'none' },
+  // Blood and gunfire over the whole window; never takes a click.
+  warLayer: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: '100% !important',
+    height: '100% !important',
+    maxWidth: 'none !important',
+    pointerEvents: 'none',
+    zIndex: 20,
+  },
+  warTile: {
+    color: '#b00000 !important',
+    fontSize: 10,
+    letterSpacing: 0,
+    '&:disabled': { cursor: 'default', opacity: 0.6 },
+  },
 });
 
 // EVM collections resolve through the Alchemy proxy (same as the gallery): its CDN
@@ -365,6 +384,10 @@ const MAX_H = 2400;
 const K = MEME_W / 400;
 const LINE = 1.12;
 const SHARE_TEXT = 'there is no meme i lawb you';
+/** Wartime blood is drawn in blocks this big: the same as the Pixelate effect on the meme, */
+const WAR_BLOCK = Math.round(4 * K);
+/** and this many CSS px on the window around it. */
+const PAGE_BLOCK = 5;
 
 type FontId = 'impact' | 'arial';
 const FONTS: Record<FontId, { label: string; css: string; weight: string }> = {
@@ -626,6 +649,9 @@ function MemeGenerator() {
   const rootRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const mainRef = useRef<HTMLDivElement>(null);
+  const bloodRef = useRef<HTMLCanvasElement>(null);
+  const fxRef = useRef<HTMLCanvasElement>(null);
 
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [status, setStatus] = useState('');
@@ -655,6 +681,12 @@ function MemeGenerator() {
   const [grain, setGrain] = useState(false);
 
   const [showShare, setShowShare] = useState(false);
+
+  // wartime: splats baked into the meme, and splats on the window around it
+  const [memeSplats, setMemeSplats] = useState<Splat[]>([]);
+  const pageSplats = useRef<Splat[]>([]);
+  const [firing, setFiring] = useState(false);
+  const stopWar = useRef<(() => void) | null>(null);
 
   const texts = layers.filter((l): l is TextLayer => l.kind === 'text');
   const stickerCount = layers.length - texts.length;
@@ -931,6 +963,7 @@ function MemeGenerator() {
           ctx.strokeText(line, W / 2, y);
           ctx.fillText(line, W / 2, y);
         });
+        drawPixelSplats(ctx, memeSplats.map((s) => ({ ...s, x: s.x * W, y: s.y * H, r: s.r * W })), W, H, WAR_BLOCK);
         return;
       }
 
@@ -980,6 +1013,9 @@ function MemeGenerator() {
         ctx.restore();
       }
 
+      // wartime hits land on top of the picture, its text and its stickers
+      drawPixelSplats(ctx, memeSplats.map((s) => ({ ...s, x: s.x * W, y: s.y * H, r: s.r * W })), W, H, WAR_BLOCK);
+
       try {
         if (deepFry) applyDeepFry(ctx, W, H);
         if (pixelate) applyPixelate(ctx, W, H);
@@ -990,7 +1026,7 @@ function MemeGenerator() {
     },
     // tick: a sticker image or the meme font finished loading
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [baseImg, turns, layers, deepFry, pixelate, grain, tick]
+    [baseImg, turns, layers, memeSplats, deepFry, pixelate, grain, tick]
   );
 
   useEffect(() => {
@@ -999,6 +1035,204 @@ function MemeGenerator() {
     });
     return () => cancelAnimationFrame(raf);
   }, [draw, memeH]);
+
+  // ---- wartime ----
+  const dpr = typeof window !== 'undefined' ? Math.min(2, window.devicePixelRatio || 1) : 1;
+  const warW = Math.max(1, Math.round(box.w * dpr));
+  const warH = Math.max(1, Math.round(box.h * dpr));
+
+  const paintPage = () => {
+    const ctx = bloodRef.current?.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawPixelSplats(ctx, pageSplats.current.map((s) => ({ ...s, x: s.x * box.w, y: s.y * box.h })), box.w, box.h, PAGE_BLOCK);
+  };
+
+  // the window's blood follows the window's size (a new size clears the canvas)
+  useEffect(() => {
+    paintPage();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [warW, warH]);
+
+  useEffect(() => () => stopWar.current?.(), []);
+
+  const fireWartime = () => {
+    const root = rootRef.current;
+    const fxCtx = fxRef.current?.getContext('2d');
+    if (firing || !root || !fxCtx || !bloodRef.current) return;
+    setFiring(true);
+    setSelectedId(null);
+    setStatus('');
+    const ac = warAudio();
+    const W = box.w;
+    const H = box.h;
+    const rr = root.getBoundingClientRect();
+    const sr = stageRef.current?.getBoundingClientRect();
+    // rects in window px (the root may be CSS-scaled; work in its own px)
+    const sx = rr.width ? W / rr.width : 1;
+    const sy = rr.height ? H / rr.height : 1;
+    const target = sr && sr.width > 0 ? { x: (sr.left - rr.left) * sx, y: (sr.top - rr.top) * sy, w: sr.width * sx, h: sr.height * sy } : null;
+    const shots = planShots(W, H, target);
+    const end = shots[shots.length - 1].t + 700;
+    const still = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const muzzle = { x: W * 0.86, y: H + 20 };
+    const cross = { x: W / 2, y: H * 0.6 };
+    const marks: { x: number; y: number; at: number }[] = [];
+    let next = 0;
+    let shake = 0;
+    let hurt = 0;
+    let raf = 0;
+    const t0 = performance.now();
+
+    const hit = (x: number, y: number, at: number) => {
+      if (ac) gunshot(ac);
+      shake = 9;
+      hurt = Math.min(0.55, hurt + 0.12);
+      marks.push({ x, y, at });
+      const seed = Math.floor(Math.random() * 2 ** 31);
+      if (target && x >= target.x && x <= target.x + target.w && y >= target.y && y <= target.y + target.h) {
+        const r = 0.035 + Math.random() * 0.05;
+        let mx = (x - target.x) / target.w;
+        let my = (y - target.y) / target.h;
+        // keep the face clear: a hit near it is pushed out past its edge, spraying away from it
+        let ex = (mx - FACE.cx) / FACE.rx;
+        let ey = (my - FACE.cy) / FACE.ry;
+        const d = Math.hypot(ex, ey);
+        const need = 1 + (1.1 * r) / Math.min(FACE.rx, FACE.ry);
+        if (d < need) {
+          if (d < 0.01) {
+            const a = Math.random() * Math.PI * 2;
+            ex = Math.cos(a);
+            ey = Math.sin(a);
+          }
+          const k = need / Math.max(0.01, Math.hypot(ex, ey));
+          mx = clamp(FACE.cx + ex * k * FACE.rx, 0, 1);
+          my = clamp(FACE.cy + ey * k * FACE.ry, 0, 1);
+        }
+        const above = my < FACE.cy && Math.abs(mx - FACE.cx) < FACE.rx + r;
+        const s = { x: mx, y: my, r, seed, dir: Math.atan2(my - FACE.cy, mx - FACE.cx), drips: !above };
+        setMemeSplats((prev) => [...prev, s]);
+      } else {
+        const s = { x: x / W, y: y / H, r: Math.min(W, H) * (0.035 + Math.random() * 0.045), seed };
+        pageSplats.current.push(s);
+        paintPage();
+      }
+    };
+
+    const clearFx = () => {
+      fxCtx.setTransform(1, 0, 0, 1, 0, 0);
+      fxCtx.clearRect(0, 0, fxCtx.canvas.width, fxCtx.canvas.height);
+      if (mainRef.current) mainRef.current.style.transform = '';
+    };
+
+    const frame = (now: number) => {
+      const el = now - t0;
+      while (next < shots.length && shots[next].t <= el) {
+        hit(shots[next].x, shots[next].y, el);
+        next++;
+      }
+      const aim = shots[Math.min(next, shots.length - 1)];
+      cross.x += (aim.x - cross.x) * 0.45;
+      cross.y += (aim.y - cross.y) * 0.45;
+
+      fxCtx.setTransform(1, 0, 0, 1, 0, 0);
+      fxCtx.clearRect(0, 0, fxCtx.canvas.width, fxCtx.canvas.height);
+      fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // taking fire: red at the edges
+      if (hurt > 0.01) {
+        const v = fxCtx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.25, W / 2, H / 2, Math.max(W, H) * 0.75);
+        v.addColorStop(0, 'rgba(160,0,0,0)');
+        v.addColorStop(1, `rgba(160,0,0,${hurt})`);
+        fxCtx.fillStyle = v;
+        fxCtx.fillRect(0, 0, W, H);
+      }
+
+      const last = marks[marks.length - 1];
+      if (last && el - last.at < 60) {
+        // tracer + muzzle flash
+        fxCtx.strokeStyle = 'rgba(255,230,140,0.9)';
+        fxCtx.lineWidth = 2;
+        fxCtx.beginPath();
+        fxCtx.moveTo(muzzle.x, muzzle.y);
+        fxCtx.lineTo(last.x, last.y);
+        fxCtx.stroke();
+        const f = fxCtx.createRadialGradient(muzzle.x, muzzle.y - 20, 0, muzzle.x, muzzle.y - 20, Math.min(W, H) * 0.22);
+        f.addColorStop(0, 'rgba(255,255,220,0.95)');
+        f.addColorStop(0.3, 'rgba(255,190,60,0.7)');
+        f.addColorStop(1, 'rgba(255,120,0,0)');
+        fxCtx.fillStyle = f;
+        fxCtx.fillRect(0, 0, W, H);
+      }
+
+      // hitmarkers
+      for (const m of marks) {
+        const age = el - m.at;
+        if (age > 220) continue;
+        fxCtx.globalAlpha = 1 - age / 220;
+        fxCtx.strokeStyle = '#fff';
+        fxCtx.lineWidth = 2;
+        for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+          fxCtx.beginPath();
+          fxCtx.moveTo(m.x + dx * 5, m.y + dy * 5);
+          fxCtx.lineTo(m.x + dx * 11, m.y + dy * 11);
+          fxCtx.stroke();
+        }
+        fxCtx.globalAlpha = 1;
+      }
+
+      // crosshair
+      if (next < shots.length) {
+        const gap = 7 + shake * 1.2;
+        fxCtx.lineCap = 'square';
+        for (const [w, c] of [[4, '#000'], [2, '#ff2020']] as const) {
+          fxCtx.lineWidth = w;
+          fxCtx.strokeStyle = c;
+          fxCtx.beginPath();
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            fxCtx.moveTo(cross.x + dx * gap, cross.y + dy * gap);
+            fxCtx.lineTo(cross.x + dx * (gap + 10), cross.y + dy * (gap + 10));
+          }
+          fxCtx.stroke();
+        }
+      }
+
+      if (mainRef.current && !still) {
+        mainRef.current.style.transform = shake > 0.3 ? `translate(${(Math.random() - 0.5) * shake}px, ${(Math.random() - 0.5) * shake}px)` : '';
+      }
+      shake *= 0.82;
+      hurt *= 0.96;
+
+      if (el < end) {
+        raf = requestAnimationFrame(frame);
+      } else {
+        stopWar.current = null;
+        clearFx();
+        setFiring(false);
+        setStatus('Reset cleans up the mess.');
+      }
+    };
+    stopWar.current = () => {
+      cancelAnimationFrame(raf);
+      stopWar.current = null;
+      clearFx();
+      setFiring(false);
+    };
+    raf = requestAnimationFrame(frame);
+  };
+
+  const clearWar = () => {
+    stopWar.current?.();
+    pageSplats.current = [];
+    setMemeSplats([]);
+    const ctx = bloodRef.current?.getContext('2d');
+    if (ctx) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    }
+  };
 
   // ---- dragging on the picture: one pointer path for mouse, touch and pen ----
   const toMeme = (clientX: number, clientY: number) => {
@@ -1157,6 +1391,7 @@ function MemeGenerator() {
     setPixelate(false);
     setGrain(false);
     setShowShare(false);
+    clearWar();
     setStatus('');
   };
 
@@ -1166,7 +1401,7 @@ function MemeGenerator() {
 
   return (
     <div className={classes.root} ref={rootRef}>
-      <div className={classes.main} style={{ flexDirection: side ? 'row' : 'column' }}>
+      <div ref={mainRef} className={classes.main} style={{ flexDirection: side ? 'row' : 'column' }}>
         <div className={classes.workArea} style={{ width: workW, height: side ? undefined : workH, alignSelf: side ? 'stretch' : undefined }}>
           <div
             ref={stageRef}
@@ -1398,6 +1633,9 @@ function MemeGenerator() {
                   Upload
                   <input type="file" accept="image/*" className={classes.hidden} onChange={handleStickerUpload} />
                 </label>
+                <button type="button" className={`${classes.tile} ${classes.warTile}`} title="Wartime" disabled={firing} onClick={fireWartime}>
+                  WARTIME
+                </button>
               </div>
             </fieldset>
 
@@ -1448,6 +1686,9 @@ function MemeGenerator() {
           </a>
         </div>
       </div>
+
+      <canvas ref={bloodRef} width={warW} height={warH} className={classes.warLayer} aria-hidden="true" />
+      <canvas ref={fxRef} width={warW} height={warH} className={classes.warLayer} aria-hidden="true" />
     </div>
   );
 }
