@@ -15,6 +15,8 @@ export interface Splat {
   dir?: number;
   /** false: no drips (it sits above the face) */
   drips?: boolean;
+  /** 'spatter': blood thrown back onto the shooter (no hole); default: a bullet impact */
+  kind?: 'hit' | 'spatter';
 }
 
 /** Where a portrait's face usually sits, in fractions of the meme; shots stay out of it. */
@@ -42,12 +44,18 @@ const MID = '#8a0006';
 const WET = '#c0000e';
 
 /** One bullet impact: a blood splat with spray, drips and the hole itself. */
-export function drawSplat(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, seed: number, sprayDir?: number, withDrips = true) {
+export function drawSplat(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, seed: number, sprayDir?: number, withDrips = true, spatter = false) {
   const rand = mulberry32(seed);
   const randomDir = rand() * Math.PI * 2;
   const dir = sprayDir ?? randomDir;
   ctx.save();
   ctx.translate(x, y);
+
+  if (spatter) {
+    drawSpatter(ctx, r, dir, rand, withDrips);
+    ctx.restore();
+    return;
+  }
 
   // spray flung mostly one way, a few strays all round
   ctx.fillStyle = MID;
@@ -141,6 +149,54 @@ export function drawSplat(ctx: CanvasRenderingContext2D, x: number, y: number, r
   ctx.restore();
 }
 
+/** Back-spatter: a mist of droplets, a few drops and streaks flying along `dir`. No hole, no pool. */
+function drawSpatter(ctx: CanvasRenderingContext2D, r: number, dir: number, rand: () => number, withDrips: boolean) {
+  ctx.fillStyle = MID;
+  const mist = 30 + Math.floor(rand() * 30);
+  for (let i = 0; i < mist; i++) {
+    const a = dir + (rand() - 0.5) * (rand() < 0.7 ? 1.4 : Math.PI * 2);
+    const d = r * Math.pow(rand(), 0.7) * 2.2;
+    const s = Math.max(0.5, r * (0.02 + rand() * 0.07));
+    ctx.beginPath();
+    ctx.ellipse(Math.cos(a) * d, Math.sin(a) * d, s * (1 + rand() * 2), s, a, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.strokeStyle = MID;
+  ctx.lineCap = 'round';
+  const streaks = 4 + Math.floor(rand() * 5);
+  for (let i = 0; i < streaks; i++) {
+    const a = dir + (rand() - 0.5) * 0.8;
+    const d0 = r * rand() * 0.6;
+    const d1 = d0 + r * (0.6 + rand() * 1.2);
+    ctx.lineWidth = Math.max(1, r * (0.03 + rand() * 0.05));
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * d0, Math.sin(a) * d0);
+    ctx.lineTo(Math.cos(a) * d1, Math.sin(a) * d1);
+    ctx.stroke();
+  }
+  const drops = 2 + Math.floor(rand() * 4);
+  for (let i = 0; i < drops; i++) {
+    const a = dir + (rand() - 0.5) * 1.6;
+    const d = r * rand() * 1.2;
+    const dx = Math.cos(a) * d;
+    const dy = Math.sin(a) * d;
+    const s = r * (0.1 + rand() * 0.2);
+    ctx.fillStyle = rand() < 0.5 ? MID : WET;
+    ctx.beginPath();
+    ctx.ellipse(dx, dy, s * (1 + rand() * 0.6), s, a, 0, Math.PI * 2);
+    ctx.fill();
+    if (withDrips && rand() < 0.55) {
+      const len = r * (0.4 + rand() * 1.4);
+      const w = s * 0.6;
+      ctx.fillStyle = MID;
+      ctx.fillRect(dx - w / 2, dy, w, len);
+      ctx.beginPath();
+      ctx.arc(dx, dy + len, w * 0.7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
 /**
  * Draws splats (positions and sizes in the surface's px) at 1/block resolution,
  * hard-edged, then blows them up without smoothing: chunky pixel blood.
@@ -154,7 +210,7 @@ export function drawPixelSplats(ctx: CanvasRenderingContext2D, splats: Splat[], 
   off.height = lh;
   const o = off.getContext('2d');
   if (!o) return;
-  for (const s of splats) drawSplat(o, s.x / block, s.y / block, s.r / block, s.seed, s.dir, s.drips !== false);
+  for (const s of splats) drawSplat(o, s.x / block, s.y / block, s.r / block, s.seed, s.dir, s.drips !== false, s.kind === 'spatter');
   const img = o.getImageData(0, 0, lw, lh);
   const d = img.data;
   for (let i = 3; i < d.length; i += 4) d[i] = d[i] >= 90 ? 255 : 0;
@@ -166,7 +222,8 @@ export function drawPixelSplats(ctx: CanvasRenderingContext2D, splats: Splat[], 
 }
 
 /**
- * Three bursts: a strafe across the window, a spray into the meme, a strafe back.
+ * Three bursts: a strafe across the window, a spray around it, a strafe back. The meme is
+ * the shooter, so no shot lands on it: one that would lands elsewhere in the window.
  * Coordinates in the window's CSS px; `target` is the meme's box in the same px.
  */
 export function planShots(W: number, H: number, target: { x: number; y: number; w: number; h: number } | null): Shot[] {
@@ -180,20 +237,32 @@ export function planShots(W: number, H: number, target: { x: number; y: number; 
     shots.push({ t, x: jitter(W * (0.04 + 0.92 * f)), y: jitter(H * (0.18 + 0.22 * Math.sin(f * Math.PI * 2.2))) });
   }
   t += 300;
-  const tg = target || { x: W * 0.2, y: H * 0.2, w: W * 0.6, h: H * 0.6 };
-  let px = 0.3;
-  let py = 0.75;
+  let px = 0.75;
+  let py = 0.7;
   for (let i = 0; i < 16; i++, t += RATE) {
-    px = Math.min(0.92, Math.max(0.08, px + (Math.random() - 0.5) * 0.45));
-    py = Math.min(0.92, Math.max(0.08, py + (Math.random() - 0.5) * 0.45));
-    shots.push({ t, x: tg.x + tg.w * px, y: tg.y + tg.h * py });
+    px = Math.min(0.95, Math.max(0.05, px + (Math.random() - 0.5) * 0.35));
+    py = Math.min(0.95, Math.max(0.05, py + (Math.random() - 0.5) * 0.35));
+    shots.push({ t, x: W * px, y: H * py });
   }
   t += 300;
   for (let i = 0; i < 15; i++, t += RATE) {
     const f = i / 14;
     shots.push({ t, x: jitter(W * (0.96 - 0.92 * f)), y: H * (0.08 + 0.86 * Math.random()) });
   }
-  return shots.map((s) => ({ ...s, x: Math.min(W - 4, Math.max(4, s.x)), y: Math.min(H - 4, Math.max(4, s.y)) }));
+  const M = 14;
+  const inside = (x: number, y: number) =>
+    !!target && x > target.x - M && x < target.x + target.w + M && y > target.y - M && y < target.y + target.h + M;
+  // a shot that would land on the meme goes somewhere else in the window instead
+  const off = (s: Shot): Shot => {
+    if (!inside(s.x, s.y)) return s;
+    for (let i = 0; i < 40; i++) {
+      const x = 4 + Math.random() * (W - 8);
+      const y = 4 + Math.random() * (H - 8);
+      if (!inside(x, y)) return { t: s.t, x, y };
+    }
+    return s;
+  };
+  return shots.map((s) => off({ ...s, x: Math.min(W - 4, Math.max(4, s.x)), y: Math.min(H - 4, Math.max(4, s.y)) }));
 }
 
 // ---- sound ----

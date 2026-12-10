@@ -1047,7 +1047,20 @@ function MemeGenerator() {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.save();
+    // the window's blood never covers the meme: the meme is the shooter
+    const rr = rootRef.current?.getBoundingClientRect();
+    const sr = stageRef.current?.getBoundingClientRect();
+    if (rr && sr && rr.width && rr.height && sr.width) {
+      const kx = box.w / rr.width;
+      const ky = box.h / rr.height;
+      ctx.beginPath();
+      ctx.rect(0, 0, box.w, box.h);
+      ctx.rect((sr.left - rr.left) * kx, (sr.top - rr.top) * ky, sr.width * kx, sr.height * ky);
+      ctx.clip('evenodd');
+    }
     drawPixelSplats(ctx, pageSplats.current.map((s) => ({ ...s, x: s.x * box.w, y: s.y * box.h })), box.w, box.h, PAGE_BLOCK);
+    ctx.restore();
   };
 
   // the window's blood follows the window's size (a new size clears the canvas)
@@ -1075,6 +1088,8 @@ function MemeGenerator() {
     const sy = rr.height ? H / rr.height : 1;
     const target = sr && sr.width > 0 ? { x: (sr.left - rr.left) * sx, y: (sr.top - rr.top) * sy, w: sr.width * sx, h: sr.height * sy } : null;
     const shots = planShots(W, H, target);
+    // every shot lands off the meme: the less room around it, the smaller the splats
+    const pageShrink = target ? clamp(Math.sqrt(1 - (target.w * target.h) / (W * H)) * 1.1, 0.55, 1) : 1;
     const end = shots[shots.length - 1].t + 700;
     const still = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const muzzle = { x: W * 0.86, y: H + 20 };
@@ -1092,11 +1107,15 @@ function MemeGenerator() {
       hurt = Math.min(0.55, hurt + 0.12);
       marks.push({ x, y, at });
       const seed = Math.floor(Math.random() * 2 ** 31);
-      if (target && x >= target.x && x <= target.x + target.w && y >= target.y && y <= target.y + target.h) {
-        const r = 0.035 + Math.random() * 0.05;
-        let mx = (x - target.x) / target.w;
-        let my = (y - target.y) / target.h;
-        // keep the face clear: a hit near it is pushed out past its edge, spraying away from it
+      // the window takes the hit; the meme is the shooter and gets the back-spatter
+      const s = { x: x / W, y: y / H, r: Math.min(W, H) * (0.035 + Math.random() * 0.045) * pageShrink, seed };
+      pageSplats.current.push(s);
+      paintPage();
+      if (target && Math.random() < 0.55) {
+        const r = 0.04 + Math.random() * 0.05;
+        let mx = 0.06 + Math.random() * 0.88;
+        let my = 0.06 + Math.random() * 0.88;
+        // keep the face clear: spatter near it is pushed out past its edge
         let ex = (mx - FACE.cx) / FACE.rx;
         let ey = (my - FACE.cy) / FACE.ry;
         const d = Math.hypot(ex, ey);
@@ -1111,13 +1130,12 @@ function MemeGenerator() {
           mx = clamp(FACE.cx + ex * k * FACE.rx, 0, 1);
           my = clamp(FACE.cy + ey * k * FACE.ry, 0, 1);
         }
+        // it flies from where the shot landed toward the shooter
+        const hx = (x - target.x) / target.w;
+        const hy = (y - target.y) / target.h;
         const above = my < FACE.cy && Math.abs(mx - FACE.cx) < FACE.rx + r;
-        const s = { x: mx, y: my, r, seed, dir: Math.atan2(my - FACE.cy, mx - FACE.cx), drips: !above };
-        setMemeSplats((prev) => [...prev, s]);
-      } else {
-        const s = { x: x / W, y: y / H, r: Math.min(W, H) * (0.035 + Math.random() * 0.045), seed };
-        pageSplats.current.push(s);
-        paintPage();
+        const sp: Splat = { x: mx, y: my, r, seed: seed ^ 0x5f3759df, dir: Math.atan2(my - hy, mx - hx), drips: !above, kind: 'spatter' };
+        setMemeSplats((prev) => [...prev, sp]);
       }
     };
 
